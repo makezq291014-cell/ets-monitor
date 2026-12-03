@@ -925,6 +925,429 @@
       opacity: 1;
       transform: translateY(0);
     }
+
+    /* =====================================================================
+       手机端专属响应式重构（保持全部数据与接口 100% 不变，卡片化直观展示）
+       ===================================================================== */
+    @media (max-width: 768px) {
+      body {
+        padding: 8px 8px calc(96px + env(safe-area-inset-bottom)) 8px;
+      }
+
+      .main-container {
+        padding: 12px;
+        border-radius: 14px;
+      }
+
+      /* 顶部状态栏 */
+      .header-bar {
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+
+      .header-title {
+        font-size: 16px;
+        gap: 8px;
+      }
+
+      .header-status {
+        width: 100%;
+        gap: 6px;
+        font-size: 11.5px;
+      }
+
+      .pill-live,
+      .pill-count {
+        padding: 2px 8px;
+        font-size: 11px;
+      }
+
+      /* 外盘横向顺滑条 */
+      .outer-bar {
+        padding: 7px 10px;
+        gap: 8px;
+        margin-bottom: 10px;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+
+      .outer-bar::-webkit-scrollbar {
+        display: none;
+      }
+
+      .outer-label {
+        padding: 0 2px;
+        font-size: 11.5px;
+        flex-shrink: 0;
+      }
+
+      .outer-cards {
+        gap: 7px;
+        flex-wrap: nowrap;
+      }
+
+      .outer-card {
+        padding: 5px 9px;
+        gap: 6px;
+        flex-shrink: 0;
+        border-radius: 8px;
+      }
+
+      .outer-name {
+        font-size: 12px;
+      }
+
+      .outer-val {
+        font-size: 12.5px;
+      }
+
+      .outer-chg {
+        font-size: 11.5px;
+      }
+
+      /* 我的自选黄色提示条（修复窄屏竖排折行问题） */
+      .watchlist-banner {
+        position: relative;
+        padding: 10px 12px;
+        gap: 4px;
+        margin-bottom: 10px;
+        align-items: flex-start;
+      }
+
+      .watchlist-banner-left {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 6px;
+        width: 100%;
+      }
+
+      .watchlist-banner-left .star {
+        flex-shrink: 0;
+        font-size: 14px;
+        line-height: 1.2;
+      }
+
+      .watchlist-banner-left strong {
+        white-space: nowrap;
+        flex-shrink: 0;
+        font-size: 13px;
+        padding-right: 92px;
+      }
+
+      #watchlistSummaryText {
+        flex: 1 1 100%;
+        width: 100%;
+        font-size: 12px;
+        line-height: 1.45;
+        margin-top: 3px;
+      }
+
+      .btn-viewing {
+        position: absolute;
+        top: 8px;
+        right: 10px;
+        padding: 4px 10px;
+        font-size: 11.5px;
+        border-radius: 7px;
+      }
+
+      /* 搜索与操作工具栏 */
+      .toolbar-row {
+        padding: 10px;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+
+      .toolbar-left {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+        width: 100%;
+      }
+
+      .search-box-wrap {
+        grid-column: 1 / -1;
+        min-width: 0;
+        width: 100%;
+      }
+
+      .toolbar-left .btn {
+        width: 100%;
+        justify-content: center;
+        height: 34px;
+        padding: 0 8px;
+        font-size: 12px;
+      }
+
+      #openHistoryBtn {
+        grid-column: 1 / -1;
+      }
+
+      .toolbar-right {
+        width: 100%;
+        justify-content: space-between;
+        padding-top: 6px;
+        border-top: 1px dashed #e5e7eb;
+        font-size: 12px;
+      }
+
+      .refresh-select {
+        height: 30px;
+        font-size: 12px;
+      }
+
+      /* 分类筛选胶囊 */
+      .filter-pills {
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+
+      .cat-pill {
+        height: 30px;
+        padding: 0 11px;
+        font-size: 12px;
+      }
+
+      /* 主行情表格转移动端双列卡片 */
+      .table-wrapper {
+        overflow-x: visible;
+        border-top: none;
+      }
+
+      table.monitor-table {
+        display: block;
+        width: 100%;
+        min-width: 0;
+      }
+
+      .monitor-table thead {
+        display: none;
+      }
+
+      .monitor-table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        width: 100%;
+      }
+
+      .monitor-table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 14px;
+        row-gap: 7px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        padding: 11px 12px 11px 14px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .monitor-table tbody tr:hover {
+        background: #ffffff;
+      }
+
+      .monitor-table tbody tr.is-starred td:first-child {
+        box-shadow: none;
+      }
+
+      .monitor-table tbody tr.is-starred::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 3.5px;
+        background: #f59e0b;
+      }
+
+      .monitor-table td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1px 0;
+        border-bottom: none;
+        white-space: normal;
+        min-width: 0;
+        font-size: 12.5px;
+      }
+
+      /* 第1格：卡片头部（名称 / 代码 / 市场 / 自选 / 移除 / 走势） */
+      .monitor-table td:nth-child(1) {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 5px 6px;
+        padding: 0 0 8px 0;
+        margin-bottom: 2px;
+        border-bottom: 1px solid #f1f5f9;
+      }
+
+      .monitor-table td:nth-child(1) .sym-name {
+        font-size: 15px;
+        font-weight: 700;
+        margin-bottom: 0;
+        line-height: 1.25;
+      }
+
+      .monitor-table td:nth-child(1) .sym-meta {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-bottom: 0;
+      }
+
+      .monitor-table td:nth-child(1) .trend-link {
+        font-size: 12px;
+        margin-left: 2px;
+      }
+
+      /* 第2~9格左侧字段名标签 */
+      .monitor-table td[data-label]::before {
+        content: attr(data-label);
+        font-size: 12px;
+        font-weight: 400;
+        color: #6b7280;
+        flex-shrink: 0;
+        margin-right: 6px;
+      }
+
+      .monitor-table td.price-cell {
+        font-size: 17px;
+        font-weight: 700;
+      }
+
+      .monitor-table td.chg-cell {
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .monitor-table td .prem-pill {
+        padding: 3px 9px;
+        font-size: 12px;
+        min-width: 66px;
+        border-radius: 6px;
+      }
+
+      .monitor-table td .prem-pill.prem-none {
+        min-width: 34px;
+      }
+
+      /* 溢价分位双行右对齐 */
+      .monitor-table td:nth-child(6) {
+        align-items: flex-start;
+      }
+
+      .monitor-table td:nth-child(6)::before {
+        padding-top: 1px;
+      }
+
+      .cell-rank-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        text-align: right;
+      }
+
+      .cell-rank-wrap .pct-rank-top {
+        justify-content: flex-end;
+      }
+
+      /* 第10格：距250日高点通栏展示，右侧内容与右列起始位置垂直对齐 */
+      .monitor-table td:nth-child(10) {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: flex-start;
+        justify-content: flex-start;
+        padding-top: 6px;
+        margin-top: 2px;
+        border-top: 1px dashed #f1f5f9;
+      }
+
+      .monitor-table td:nth-child(10)::before {
+        flex: 0 0 calc(50% + 7px);
+        margin-right: 0;
+        padding-top: 1px;
+      }
+
+      .cell-dd-wrap {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .cell-dd-wrap .sub-muted {
+        white-space: normal;
+        line-height: 1.35;
+      }
+
+      /* 历史区间查询弹窗手机适配 */
+      .modal-backdrop {
+        padding: 8px;
+      }
+
+      .modal-dialog {
+        max-height: 94vh;
+        border-radius: 14px;
+      }
+
+      .modal-header {
+        padding: 12px 14px;
+      }
+
+      .modal-body {
+        padding: 12px 14px;
+      }
+
+      .query-bar {
+        padding: 10px;
+        gap: 8px;
+      }
+
+      .q-field {
+        width: 100%;
+        min-width: 0 !important;
+      }
+
+      .range-group {
+        width: 100%;
+        display: flex;
+      }
+
+      .range-btn {
+        flex: 1;
+        padding: 0 4px;
+        font-size: 11.5px;
+      }
+
+      #runHistoryQueryBtn {
+        width: 100%;
+        justify-content: center;
+      }
+
+      #historyCanvas {
+        height: 230px;
+      }
+
+      .history-table th,
+      .history-table td {
+        padding: 7px 8px;
+        font-size: 11.5px;
+        white-space: nowrap;
+      }
+
+      .toast {
+        left: 16px;
+        right: 16px;
+        bottom: calc(74px + env(safe-area-inset-bottom));
+        text-align: center;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1735,18 +2158,20 @@
           const rTagCls = it.rankPct >= 80 ? "rank-hi" : it.rankPct <= 25 ? "rank-lo" : "rank-mid";
           const rNumCls = it.rankPct >= 80 ? "c-up" : it.rankPct <= 25 ? "c-down" : "";
           rankHtml = `
-            <div class="pct-rank-top">
-              <span class="${rNumCls}">${it.rankPct}%</span>
-              <span class="rank-tag ${rTagCls}">${it.rankLabel || "历史高位"}</span>
+            <div class="cell-rank-wrap">
+              <div class="pct-rank-top">
+                <span class="${rNumCls}">${it.rankPct}%</span>
+                <span class="rank-tag ${rTagCls}">${it.rankLabel || "历史高位"}</span>
+              </div>
+              <div class="sub-muted">中位 ${Number(it.medianPrem || 0).toFixed(2)}%</div>
             </div>
-            <div class="sub-muted">中位 ${Number(it.medianPrem || 0).toFixed(2)}%</div>
           `;
         }
 
         let navHtml = `<span style="color:#9ca3af;">--</span>`;
         let navChgHtml = `<span style="color:#9ca3af;">--</span>`;
         if (it.isEtf && it.nav) {
-          navHtml = `<strong>${Number(it.nav).toFixed(4)}</strong> <span class="sub-muted">${it.navDate || "12-02"}</span>`;
+          navHtml = `<span><strong>${Number(it.nav).toFixed(4)}</strong> <span class="sub-muted">${it.navDate || "12-02"}</span></span>`;
           if (it.navChgPct !== null && !Number.isNaN(it.navChgPct)) {
             const nCls = it.navChgPct > 0 ? "c-up" : it.navChgPct < 0 ? "c-down" : "c-flat";
             const nSign = it.navChgPct > 0 ? "+" : "";
@@ -1759,11 +2184,13 @@
           const ddPct = ((it.price - it.high250) / it.high250) * 100;
           const isNear = ddPct > -5;
           ddHtml = `
-            <div class="drawdown-top">
-              <span>${ddPct.toFixed(2)}%</span>
-              <span class="dd-tag ${isNear ? "near" : ""}">${isNear ? "接近新高" : "深跌"}</span>
+            <div class="cell-dd-wrap">
+              <div class="drawdown-top">
+                <span>${ddPct.toFixed(2)}%</span>
+                <span class="dd-tag ${isNear ? "near" : ""}">${isNear ? "接近新高" : "深跌"}</span>
+              </div>
+              <div class="sub-muted">高点价格: ${it.high250.toFixed(priceDecimals)}, 日期${it.high250Date || "2026/10/06"}</div>
             </div>
-            <div class="sub-muted">高点价格: ${it.high250.toFixed(priceDecimals)}, 日期${it.high250Date || "2026/10/06"}</div>
           `;
         }
 
@@ -1782,15 +2209,15 @@
               </div>
               <div class="trend-link" data-action="open-history" data-code="${it.code}">📈 走势</div>
             </td>
-            <td class="price-cell ${colorCls}">${priceText}</td>
-            <td class="chg-cell ${colorCls}">${chgText}</td>
-            <td>${buildSparklineSvg(it.sparkline, isUp)}</td>
-            <td>${premHtml}</td>
-            <td>${rankHtml}</td>
-            <td>${navHtml}</td>
-            <td>${navChgHtml}</td>
-            <td style="font-weight:500;color:#1f2937;">${it.turnover || "--"}</td>
-            <td>${ddHtml}</td>
+            <td class="price-cell ${colorCls}" data-label="实时价">${priceText}</td>
+            <td class="chg-cell ${colorCls}" data-label="价格涨跌幅">${chgText}</td>
+            <td data-label="分时走势">${buildSparklineSvg(it.sparkline, isUp)}</td>
+            <td data-label="实时折溢价">${premHtml}</td>
+            <td data-label="溢价分位">${rankHtml}</td>
+            <td data-label="最新单位净值">${navHtml}</td>
+            <td data-label="净值涨跌幅">${navChgHtml}</td>
+            <td style="font-weight:500;color:#1f2937;" data-label="成交额">${it.turnover || "--"}</td>
+            <td data-label="距250日高点">${ddHtml}</td>
           </tr>
         `;
       }).join("");
