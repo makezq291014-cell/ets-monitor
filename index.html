@@ -1,0 +1,3277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ETF 实时净值 · IOPV 折溢价监控</title>
+  <style>
+    :root {
+      --bg-page: #f0f2f5;
+      --bg-card: #ffffff;
+      --bg-subtle: #f7f8fa;
+      --bg-hover: #f2f6fc;
+      --border-color: #e5e8ef;
+      --border-light: #eef0f5;
+      --text-main: #1d2129;
+      --text-secondary: #4e5969;
+      --text-muted: #86909c;
+      --primary: #165dff;
+      --primary-hover: #0e42d2;
+      --primary-bg: #e8f3ff;
+      --up-color: #d92b2b;
+      --up-bg: #ffebee;
+      --down-color: #0f9d58;
+      --down-bg: #e6f4ea;
+      --warn-color: #d97706;
+      --warn-bg: #fef3c7;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.04);
+      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
+      --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.14);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 颜色辅助类 */
+    .up { color: var(--up-color) !important; }
+    .down { color: var(--down-color) !important; }
+    .flat { color: var(--text-secondary) !important; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    /* 顶部通栏 Header */
+    .app-header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-color);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-inner {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand-area {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #165dff 0%, #3c89ff 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      box-shadow: 0 3px 8px rgba(22, 93, 255, 0.25);
+      flex-shrink: 0;
+    }
+
+    .brand-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+      color: var(--text-main);
+    }
+
+    .source-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--primary-bg);
+      color: var(--primary);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 99px;
+      border: 1px solid rgba(22, 93, 255, 0.16);
+    }
+
+    .source-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #0f9d58;
+      box-shadow: 0 0 0 2px rgba(15, 157, 88, 0.2);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(1.15); }
+    }
+
+    /* 右侧外盘看板条 */
+    .global-ticker-bar {
+      display: flex;
+      align-items: center;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 6px 12px;
+      gap: 14px;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .ticker-item {
+      display: flex;
+      flex-direction: column;
+      min-width: max-content;
+      padding-right: 12px;
+      border-right: 1px solid var(--border-color);
+    }
+
+    .ticker-item:last-child {
+      padding-right: 0;
+      border-right: none;
+    }
+
+    .ticker-name {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .ticker-tag {
+      font-size: 10px;
+      background: #e8ecf4;
+      color: #4e5969;
+      padding: 0 4px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+
+    .ticker-val-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-top: 1px;
+    }
+
+    .ticker-price {
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .ticker-chg {
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    /* 主体容器 */
+    .main-container {
+      max-width: 1480px;
+      margin: 16px auto 40px;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* 顶部双卡片区 */
+    .top-cards-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 1024px) {
+      .top-cards-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-sm);
+      padding: 14px 18px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* 搜索添加区 */
+    .search-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+      flex-wrap: wrap;
+    }
+
+    .search-input-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 36px;
+      padding: 0 32px 0 34px;
+      border: 1px solid #d9dee8;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      color: var(--text-main);
+      background: #fff;
+      transition: all 0.2s;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(22, 93, 255, 0.12);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 9px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 14px;
+      display: none;
+      padding: 2px 4px;
+    }
+
+    .search-clear.visible {
+      display: block;
+    }
+
+    .btn {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.18s;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      border-color: var(--border-color);
+    }
+
+    .btn-secondary:hover {
+      background: #ebedf2;
+      color: var(--text-main);
+    }
+
+    .btn-sm {
+      height: 30px;
+      padding: 0 11px;
+      font-size: 12px;
+    }
+
+    /* 搜索联想下拉 */
+    .search-dropdown {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      z-index: 60;
+      max-height: 290px;
+      overflow-y: auto;
+      display: none;
+    }
+
+    .search-dropdown.open {
+      display: block;
+    }
+
+    .dropdown-item {
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border-light);
+      transition: background 0.15s;
+    }
+
+    .dropdown-item:last-child {
+      border-bottom: none;
+    }
+
+    .dropdown-item:hover, .dropdown-item.active {
+      background: var(--bg-hover);
+    }
+
+    .dropdown-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dropdown-code {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+
+    .dropdown-name {
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .dropdown-action {
+      font-size: 12px;
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .dropdown-action.added {
+      color: var(--text-muted);
+    }
+
+    /* 快捷标签行 */
+    .quick-tags-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .quick-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    .quick-chip {
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 5px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .quick-chip:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-bg);
+    }
+
+    .quick-chip.in-watch {
+      background: #f0f5ff;
+      border-color: #adc6ff;
+      color: var(--primary);
+    }
+
+    /* 右侧监控状态卡 */
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .status-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+    }
+
+    .status-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .status-value {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .status-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border-color);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .auto-refresh-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--text-secondary);
+      user-select: none;
+    }
+
+    .auto-refresh-label input[type="checkbox"] {
+      accent-color: var(--primary);
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+    }
+
+    .countdown-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      background: var(--primary-bg);
+      color: var(--primary);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    /* 主列表卡片 */
+    .table-card {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .table-toolbar {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: #fff;
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .view-tabs {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+    }
+
+    .view-tab {
+      padding: 5px 13px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.18s;
+    }
+
+    .view-tab.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .tab-count {
+      font-size: 11px;
+      padding: 0 6px;
+      border-radius: 99px;
+      background: var(--primary-bg);
+      color: var(--primary);
+      font-family: var(--font-mono);
+    }
+
+    .category-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .cat-pill {
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: var(--bg-subtle);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .cat-pill:hover {
+      background: #ebedf2;
+      color: var(--text-main);
+    }
+
+    .cat-pill.active {
+      background: var(--primary-bg);
+      color: var(--primary);
+      border-color: rgba(22, 93, 255, 0.25);
+      font-weight: 600;
+    }
+
+    .toolbar-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* 表格样式 */
+    .table-responsive {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table.quote-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 1180px;
+      text-align: right;
+    }
+
+    table.quote-table thead th {
+      background: #f8f9fb;
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 12px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-color);
+      white-space: nowrap;
+      user-select: none;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    table.quote-table thead th:hover {
+      background: #eff2f7;
+      color: var(--text-main);
+    }
+
+    table.quote-table thead th.no-sort {
+      cursor: default;
+    }
+
+    table.quote-table thead th.no-sort:hover {
+      background: #f8f9fb;
+      color: var(--text-secondary);
+    }
+
+    table.quote-table thead th.text-left,
+    table.quote-table tbody td.text-left {
+      text-align: left;
+    }
+
+    table.quote-table thead th.text-center,
+    table.quote-table tbody td.text-center {
+      text-align: center;
+    }
+
+    .sort-indicator {
+      display: inline-block;
+      margin-left: 3px;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    th.sort-asc .sort-indicator::after {
+      content: "▲";
+      color: var(--primary);
+    }
+
+    th.sort-desc .sort-indicator::after {
+      content: "▼";
+      color: var(--primary);
+    }
+
+    th:not(.sort-asc):not(.sort-desc) .sort-indicator::after {
+      content: "⇅";
+      opacity: 0.45;
+    }
+
+    table.quote-table tbody tr {
+      border-bottom: 1px solid var(--border-light);
+      transition: background-color 0.15s;
+      cursor: pointer;
+    }
+
+    table.quote-table tbody tr:hover {
+      background-color: var(--bg-hover);
+    }
+
+    table.quote-table tbody tr.dragging {
+      opacity: 0.45;
+      background: #e8f3ff;
+    }
+
+    table.quote-table tbody tr.drag-over {
+      border-top: 2px solid var(--primary);
+    }
+
+    table.quote-table tbody td {
+      padding: 11px 12px;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    /* 行内元素样式 */
+    .drag-handle {
+      color: #b0b7c3;
+      cursor: grab;
+      font-size: 14px;
+      letter-spacing: -1px;
+      padding: 4px 6px;
+      border-radius: 4px;
+      display: inline-block;
+    }
+
+    .drag-handle:hover {
+      color: var(--text-secondary);
+      background: #eef0f5;
+    }
+
+    .name-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .name-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .symbol-name {
+      font-weight: 700;
+      font-size: 13.5px;
+      color: var(--text-main);
+    }
+
+    .market-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 3px;
+      line-height: 1.3;
+    }
+
+    .market-sh { background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e; }
+    .market-sz { background: #e6f7ff; color: #096dd9; border: 1px solid #91d5ff; }
+    .market-us { background: #f9f0ff; color: #531dab; border: 1px solid #d3adf7; }
+
+    .symbol-code {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .price-cell {
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .chg-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 12.5px;
+      min-width: 68px;
+      text-align: right;
+    }
+
+    .chg-pill.up { background: var(--up-bg); color: var(--up-color); }
+    .chg-pill.down { background: var(--down-bg); color: var(--down-color); }
+    .chg-pill.flat { background: var(--bg-subtle); color: var(--text-secondary); }
+
+    /* 折溢价徽章 */
+    .premium-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 3px 8px;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 13px;
+      min-width: 82px;
+    }
+
+    .premium-high-warn {
+      background: #ffebee;
+      color: #c62828;
+      border: 1px solid #ffcdd2;
+    }
+
+    .premium-mild-up {
+      background: #fff5f5;
+      color: var(--up-color);
+    }
+
+    .premium-discount {
+      background: var(--down-bg);
+      color: var(--down-color);
+    }
+
+    /* 溢价分位进度条 */
+    .percentile-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      min-width: 128px;
+    }
+
+    .percentile-top {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+    }
+
+    .pct-tag {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+
+    .pct-tag-high { background: #ffebee; color: #d92b2b; }
+    .pct-tag-mid { background: #f2f3f5; color: #4e5969; }
+    .pct-tag-low { background: #e6f4ea; color: #0f9d58; }
+
+    .progress-track {
+      width: 118px;
+      height: 5px;
+      background: #ebedf2;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.35s ease;
+    }
+
+    /* 净值列 */
+    .nav-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+
+    .nav-val {
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .nav-date {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* 距250日高点 */
+    .drawdown-cell {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+    }
+
+    .dd-tag {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+
+    .dd-deep { background: #e6f4ea; color: #0f9d58; }
+    .dd-mid { background: #fef3c7; color: #b45309; }
+    .dd-high { background: #ffebee; color: #d92b2b; }
+
+    /* 操作列按钮 */
+    .action-btns {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background: #fff;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      transition: all 0.15s;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-subtle);
+      border-color: #c9cdd4;
+    }
+
+    .icon-btn.starred {
+      color: #f59e0b;
+      border-color: #fde68a;
+      background: #fffbeb;
+    }
+
+    .icon-btn.del-btn:hover {
+      color: var(--up-color);
+      border-color: #ffcdd2;
+      background: #ffebee;
+    }
+
+    /* 闪烁动画（数据刷新跳动） */
+    @keyframes flashUp {
+      0% { background-color: rgba(217, 43, 43, 0.18); }
+      100% { background-color: transparent; }
+    }
+    @keyframes flashDown {
+      0% { background-color: rgba(15, 157, 88, 0.18); }
+      100% { background-color: transparent; }
+    }
+    .flash-up { animation: flashUp 0.75s ease-out; }
+    .flash-down { animation: flashDown 0.75s ease-out; }
+
+    /* 详情抽屉 / 弹窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(2px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .detail-modal {
+      background: #fff;
+      width: 100%;
+      max-width: 880px;
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      border: 1px solid var(--border-color);
+      overflow: hidden;
+      animation: modalIn 0.2s ease-out;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #fafbfc;
+    }
+
+    .modal-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .modal-title {
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .modal-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background: #fff;
+      color: var(--text-secondary);
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-close:hover {
+      background: #f2f3f5;
+      color: var(--text-main);
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .detail-metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 640px) {
+      .detail-metrics-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .metric-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+
+    .metric-label {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .metric-val {
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .risk-alert-box {
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .risk-alert-box.danger {
+      background: #fff1f0;
+      border: 1px solid #ffa39e;
+      color: #cf1322;
+    }
+
+    .risk-alert-box.info {
+      background: #e6f7ff;
+      border: 1px solid #91d5ff;
+      color: #096dd9;
+    }
+
+    .risk-alert-box.good {
+      background: #e6f4ea;
+      border: 1px solid #a7f3d0;
+      color: #0f9d58;
+    }
+
+    .chart-controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .chart-tabs {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      padding: 3px;
+      border-radius: 7px;
+      border: 1px solid var(--border-color);
+    }
+
+    .chart-tab {
+      padding: 5px 12px;
+      border-radius: 5px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .chart-tab.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    .range-pills {
+      display: none;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .range-pills.visible {
+      display: flex;
+    }
+
+    .range-pill {
+      padding: 4px 10px;
+      border-radius: 5px;
+      font-size: 12px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .range-pill.active {
+      background: var(--primary-bg);
+      color: var(--primary);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-line {
+      width: 16px;
+      height: 2px;
+      display: inline-block;
+    }
+
+    .legend-line.dashed {
+      border-top: 2px dashed #f59e0b;
+      height: 0;
+    }
+
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      height: 310px;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    canvas#detailCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* Toast 提示 */
+    .toast-container {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast-msg {
+      background: rgba(29, 33, 41, 0.92);
+      color: #fff;
+      padding: 9px 15px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      box-shadow: var(--shadow-md);
+      animation: toastIn 0.2s ease-out;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .empty-state {
+      padding: 46px 20px;
+      text-align: center;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部通栏 Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-area">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+            <polyline points="16 7 22 7 22 13"></polyline>
+          </svg>
+        </div>
+        <div class="brand-title-wrap">
+          <h1 class="brand-title">ETF 实时净值 · IOPV 折溢价监控</h1>
+          <span class="source-badge">
+            <span class="source-dot"></span>
+            腾讯行情直连 · 天天基金估值
+          </span>
+        </div>
+      </div>
+
+      <!-- 右侧外盘行情参考条 -->
+      <div class="global-ticker-bar" id="globalTickerBar">
+        <!-- 由 JS 动态渲染外盘指数 -->
+      </div>
+    </div>
+  </header>
+
+  <!-- 主体内容区 -->
+  <main class="main-container">
+    <!-- 顶部双卡片区 -->
+    <section class="top-cards-grid">
+      <!-- 左侧卡片：搜索与添加 -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#165dff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            添加或搜索 ETF / 美股
+          </div>
+          <span style="font-size: 11.5px; color: var(--text-muted);">支持代码、中文名、拼音首字母联想</span>
+        </div>
+
+        <div class="search-controls">
+          <div class="search-input-wrap">
+            <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              type="text"
+              id="searchInput"
+              class="search-input"
+              placeholder="输入代码如 513100、159509、NVDA 或拼音如 nz / ywd..."
+              autocomplete="off"
+            />
+            <button type="button" id="searchClearBtn" class="search-clear" title="清空">✕</button>
+            <div id="searchDropdown" class="search-dropdown"></div>
+          </div>
+
+          <button type="button" id="addWatchBtn" class="btn btn-primary">+ 加入自选</button>
+          <button type="button" id="resetDefaultBtn" class="btn btn-secondary">重置默认</button>
+        </div>
+
+        <div class="quick-tags-row" id="quickTagsRow">
+          <span class="quick-label">快捷添加：</span>
+          <!-- JS 动态渲染快捷标签 -->
+        </div>
+      </div>
+
+      <!-- 右侧卡片：监控状态 -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0f9d58" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+            监控状态
+          </div>
+          <span id="lastUpdateTime" class="mono" style="font-size: 11.5px; color: var(--text-muted);">--:--:--</span>
+        </div>
+
+        <div class="status-grid">
+          <div class="status-box">
+            <div class="status-label">数据源状态</div>
+            <div class="status-value" id="connStatusText">
+              <span class="source-dot"></span>
+              <span>正常 · 混合实时</span>
+            </div>
+          </div>
+          <div class="status-box">
+            <div class="status-label">已监控标的</div>
+            <div class="status-value mono" id="loadedCountText">8 / 15 只</div>
+          </div>
+          <div class="status-box">
+            <div class="status-label">高溢价预警 (>5%)</div>
+            <div class="status-value mono up" id="highPremiumCountText">2 只</div>
+          </div>
+        </div>
+
+        <div class="status-footer">
+          <label class="auto-refresh-label">
+            <input type="checkbox" id="autoRefreshCheck" checked />
+            <span>自动刷新 (5秒/次)</span>
+            <span class="countdown-pill" id="countdownText">5s</span>
+          </label>
+
+          <button type="button" id="manualRefreshBtn" class="btn btn-secondary btn-sm">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+            </svg>
+            立即刷新
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 主列表卡片 -->
+    <section class="card table-card">
+      <div class="table-toolbar">
+        <div class="toolbar-left">
+          <div class="view-tabs" id="viewTabs">
+            <button type="button" class="view-tab active" data-view="watchlist">
+              ⭐ 我的自选 <span class="tab-count" id="watchlistBadge">8</span>
+            </button>
+            <button type="button" class="view-tab" data-view="all">
+              全部场内 ETF <span class="tab-count" id="allEtfBadge">9</span>
+            </button>
+          </div>
+
+          <div class="category-pills" id="categoryPills">
+            <button type="button" class="cat-pill active" data-cat="all">全部</button>
+            <button type="button" class="cat-pill" data-cat="nasdaq">纳指/科技</button>
+            <button type="button" class="cat-pill" data-cat="us">标普/美股</button>
+            <button type="button" class="cat-pill" data-cat="hk">港股/恒生</button>
+            <button type="button" class="cat-pill" data-cat="gold">黄金/商品</button>
+            <button type="button" class="cat-pill" data-cat="broad">宽基/红利</button>
+          </div>
+        </div>
+
+        <div class="toolbar-hint">
+          <span>⋮⋮ 支持拖拽调整排序 · 点击任意行查看折溢价/走势详情</span>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="quote-table" id="quoteTable">
+          <thead>
+            <tr>
+              <th class="text-center no-sort" style="width: 42px;" title="拖拽排序">排序</th>
+              <th class="text-left" data-sort="name" style="min-width: 175px;">名称 / 代码<span class="sort-indicator"></span></th>
+              <th data-sort="price">实时价<span class="sort-indicator"></span></th>
+              <th data-sort="changePct">价格涨跌幅<span class="sort-indicator"></span></th>
+              <th data-sort="premiumPct">实时折溢价<span class="sort-indicator"></span></th>
+              <th data-sort="percentile">溢价分位(250日)<span class="sort-indicator"></span></th>
+              <th data-sort="nav">最新单位净值<span class="sort-indicator"></span></th>
+              <th data-sort="navChangePct">净值涨跌幅<span class="sort-indicator"></span></th>
+              <th data-sort="turnover">成交额<span class="sort-indicator"></span></th>
+              <th data-sort="drawdownPct">距250日高点<span class="sort-indicator"></span></th>
+              <th class="text-center no-sort" style="width: 84px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="quoteTableBody">
+            <!-- JS 动态渲染行情行 -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- 详情抽屉/弹窗 -->
+  <div class="modal-backdrop" id="detailModalBackdrop">
+    <div class="detail-modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="market-badge market-sz" id="modalMarketBadge">深</span>
+          <h2 class="modal-title" id="modalTitle">纳指科技ETF景顺</h2>
+          <span class="symbol-code" id="modalCode">sz159509</span>
+        </div>
+        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="关闭">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- 核心指标卡片 -->
+        <div class="detail-metrics-grid">
+          <div class="metric-card">
+            <div class="metric-label">最新成交价</div>
+            <div class="metric-val mono" id="modalPrice">2.786</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">价格涨跌幅</div>
+            <div class="metric-val mono" id="modalChangePct">+0.58%</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">实时估算净值 (IOPV)</div>
+            <div class="metric-val mono" id="modalIopv">1.9989</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">实时折溢价率</div>
+            <div class="metric-val mono" id="modalPremium">+39.380%</div>
+          </div>
+        </div>
+
+        <!-- 风险/套利提示条 -->
+        <div class="risk-alert-box danger" id="modalAlertBox">
+          <span>⚠️</span>
+          <span id="modalAlertText">当前溢价率高达 +39.38%，处于近250日 92% 历史极高分位，二级市场买入存在显著溢价回落风险，请谨慎追高。</span>
+        </div>
+
+        <!-- 图表切换与图例 -->
+        <div class="chart-controls-bar">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div class="chart-tabs" id="chartModeTabs">
+              <button type="button" class="chart-tab active" data-mode="intraday">分时走势与IOPV对比</button>
+              <button type="button" class="chart-tab" data-mode="history">历史折溢价率走势</button>
+            </div>
+
+            <div class="range-pills" id="historyRangePills">
+              <button type="button" class="range-pill active" data-days="30">近30日</button>
+              <button type="button" class="range-pill" data-days="90">近90日</button>
+              <button type="button" class="range-pill" data-days="250">近250日</button>
+            </div>
+          </div>
+
+          <div class="chart-legend" id="chartLegend">
+            <span class="legend-item"><i class="legend-line" style="background:#165dff;"></i> 实时价格</span>
+            <span class="legend-item"><i class="legend-line dashed"></i> 估算净值(IOPV)</span>
+          </div>
+        </div>
+
+        <!-- 高清交互画布 -->
+        <div class="canvas-container">
+          <canvas id="detailCanvas"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 容器 -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /**
+       * =========================================================================
+       * 1. 基准行情数据库（高度还原截图与真实金融市场特征，支持实时微幅推演与外部接口融合）
+       * =========================================================================
+       */
+      const GLOBAL_INDICES_BASE = [
+        { id: "nq_fut", name: "纳指期货", tag: "CME 2612", price: 27572.29, changePct: 0.57, decimals: 2 },
+        { id: "usNDX", name: "纳指100", tag: "隔夜", price: 27367.56, changePct: -0.57, decimals: 2 },
+        { id: "usINX", name: "标普500", tag: "隔夜", price: 7401.26, changePct: -0.04, decimals: 2 },
+        { id: "usIXIC", name: "纳指大盘", tag: "隔夜", price: 24689.01, changePct: -0.45, decimals: 2 },
+        { id: "usNDXT", name: "纳指科技指数", tag: "隔夜", price: 2636.68, changePct: -0.80, decimals: 2 }
+      ];
+
+      // 完整证券字典（包含默认自选 8 只 + 常见场内 ETF + 热门美股，支持代码/名称/拼音首字母搜索）
+      const MASTER_SYMBOLS = [
+        {
+          code: "usNDX",
+          rawCode: "NDX",
+          qqCode: "usNDX",
+          market: "us",
+          marketLabel: "美",
+          name: "纳斯达克100",
+          pinyin: "nsdk100 nzd",
+          type: "us",
+          category: "nasdaq",
+          price: 27367.56,
+          prevClose: 27524.45,
+          changePct: -0.57,
+          iopv: null,
+          premiumPct: null,
+          percentile: null,
+          nav: null,
+          navDate: "",
+          navChangePct: null,
+          turnover: 378116.54, // 亿
+          high250: 31359.64,
+          avgPremium: 0,
+          decimals: 2
+        },
+        {
+          code: "sz159509",
+          rawCode: "159509",
+          qqCode: "sz159509",
+          market: "sz",
+          marketLabel: "深",
+          name: "纳指科技ETF景顺",
+          pinyin: "nzkjetfjs nz js",
+          type: "etf",
+          category: "nasdaq",
+          price: 2.786,
+          prevClose: 2.770,
+          changePct: 0.58,
+          iopv: 1.9989,
+          premiumPct: 39.380,
+          percentile: 92,
+          nav: 2.0226,
+          navDate: "12-01",
+          navChangePct: 1.81,
+          turnover: 3.86,
+          high250: 3.417,
+          avgPremium: 14.2,
+          decimals: 3
+        },
+        {
+          code: "sh513100",
+          rawCode: "513100",
+          qqCode: "sh513100",
+          market: "sh",
+          marketLabel: "沪",
+          name: "纳指ETF国泰",
+          pinyin: "nzetfgt nz gt",
+          type: "etf",
+          category: "nasdaq",
+          price: 2.174,
+          prevClose: 2.163,
+          changePct: 0.51,
+          iopv: 1.8280,
+          premiumPct: 18.930,
+          percentile: 94,
+          nav: 1.8380,
+          navDate: "12-01",
+          navChangePct: 1.67,
+          turnover: 1.23,
+          high250: 2.577,
+          avgPremium: 6.5,
+          decimals: 3
+        },
+        {
+          code: "usGOOGL",
+          rawCode: "GOOGL",
+          qqCode: "usGOOGL",
+          market: "us",
+          marketLabel: "美",
+          name: "谷歌-A",
+          pinyin: "gg googl",
+          type: "us",
+          category: "us",
+          price: 291.63,
+          prevClose: 299.97,
+          changePct: -2.78,
+          iopv: null,
+          premiumPct: null,
+          percentile: null,
+          nav: null,
+          navDate: "",
+          navChangePct: null,
+          turnover: 104.84,
+          high250: 408.62,
+          avgPremium: 0,
+          decimals: 2
+        },
+        {
+          code: "usNVDA",
+          rawCode: "NVDA",
+          qqCode: "usNVDA",
+          market: "us",
+          marketLabel: "美",
+          name: "英伟达",
+          pinyin: "ywd nvda",
+          type: "us",
+          category: "nasdaq",
+          price: 151.72,
+          prevClose: 156.41,
+          changePct: -3.00,
+          iopv: null,
+          premiumPct: null,
+          percentile: null,
+          nav: null,
+          navDate: "",
+          navChangePct: null,
+          turnover: 313.15,
+          high250: 243.37,
+          avgPremium: 0,
+          decimals: 2
+        },
+        {
+          code: "usTSM",
+          rawCode: "TSM",
+          qqCode: "usTSM",
+          market: "us",
+          marketLabel: "美",
+          name: "台积电",
+          pinyin: "tjd tsm",
+          type: "us",
+          category: "nasdaq",
+          price: 370.61,
+          prevClose: 378.33,
+          changePct: -2.04,
+          iopv: null,
+          premiumPct: null,
+          percentile: null,
+          nav: null,
+          navDate: "",
+          navChangePct: null,
+          turnover: 32.64,
+          high250: 487.45,
+          avgPremium: 0,
+          decimals: 2
+        },
+        {
+          code: "usSPCX",
+          rawCode: "SPCX",
+          qqCode: "usSPCX",
+          market: "us",
+          marketLabel: "美",
+          name: "SpaceX",
+          pinyin: "spacex spcx",
+          type: "us",
+          category: "us",
+          price: 139.87,
+          prevClose: 137.50,
+          changePct: 1.72,
+          iopv: null,
+          premiumPct: null,
+          percentile: null,
+          nav: null,
+          navDate: "",
+          navChangePct: null,
+          turnover: 80.77,
+          high250: 225.63,
+          avgPremium: 0,
+          decimals: 2
+        },
+        {
+          code: "usSMH",
+          rawCode: "SMH",
+          qqCode: "usSMH",
+          market: "us",
+          marketLabel: "美",
+          name: "半导体指数ETF-VanEck",
+          pinyin: "bdtzsetf smh",
+          type: "us",
+          category: "nasdaq",
+          price: 455.42,
+          prevClose: 467.15,
+          changePct: -2.51,
+          iopv: null,
+          premiumPct: null,
+          percentile: null,
+          nav: null,
+          navDate: "",
+          navChangePct: null,
+          turnover: 40.00,
+          high250: 671.81,
+          avgPremium: 0,
+          decimals: 2
+        },
+        // 额外场内 ETF（支持全部场内 ETF 视图、分类过滤与搜索添加）
+        {
+          code: "sh513500",
+          rawCode: "513500",
+          qqCode: "sh513500",
+          market: "sh",
+          marketLabel: "沪",
+          name: "标普500ETF博时",
+          pinyin: "bp500etfbs bp",
+          type: "etf",
+          category: "us",
+          price: 2.418,
+          prevClose: 2.411,
+          changePct: 0.29,
+          iopv: 2.2462,
+          premiumPct: 7.650,
+          percentile: 81,
+          nav: 2.2485,
+          navDate: "12-01",
+          navChangePct: 0.42,
+          turnover: 2.15,
+          high250: 2.685,
+          avgPremium: 3.1,
+          decimals: 3
+        },
+        {
+          code: "sh513300",
+          rawCode: "513300",
+          qqCode: "sh513300",
+          market: "sh",
+          marketLabel: "沪",
+          name: "纳斯达克ETF华夏",
+          pinyin: "nsdketfhx nz hx",
+          type: "etf",
+          category: "nasdaq",
+          price: 2.094,
+          prevClose: 2.085,
+          changePct: 0.43,
+          iopv: 1.8831,
+          premiumPct: 11.200,
+          percentile: 86,
+          nav: 1.8910,
+          navDate: "12-01",
+          navChangePct: 1.54,
+          turnover: 1.88,
+          high250: 2.410,
+          avgPremium: 4.8,
+          decimals: 3
+        },
+        {
+          code: "sh518880",
+          rawCode: "518880",
+          qqCode: "sh518880",
+          market: "sh",
+          marketLabel: "沪",
+          name: "黄金ETF华安",
+          pinyin: "hjetfha hj",
+          type: "etf",
+          category: "gold",
+          price: 6.412,
+          prevClose: 6.378,
+          changePct: 0.53,
+          iopv: 6.4018,
+          premiumPct: 0.159,
+          percentile: 48,
+          nav: 6.3840,
+          navDate: "12-02",
+          navChangePct: 0.49,
+          turnover: 14.62,
+          high250: 6.690,
+          avgPremium: 0.08,
+          decimals: 3
+        },
+        {
+          code: "sh513180",
+          rawCode: "513180",
+          qqCode: "sh513180",
+          market: "sh",
+          marketLabel: "沪",
+          name: "恒生科技指数ETF",
+          pinyin: "hskjzsetf hs",
+          type: "etf",
+          category: "hk",
+          price: 0.648,
+          prevClose: 0.654,
+          changePct: -0.92,
+          iopv: 0.6512,
+          premiumPct: -0.491,
+          percentile: 24,
+          nav: 0.6535,
+          navDate: "12-02",
+          navChangePct: -0.85,
+          turnover: 28.40,
+          high250: 0.812,
+          avgPremium: 0.12,
+          decimals: 3
+        },
+        {
+          code: "sh513050",
+          rawCode: "513050",
+          qqCode: "sh513050",
+          market: "sh",
+          marketLabel: "沪",
+          name: "中概互联网ETF",
+          pinyin: "zghlwetf zg",
+          type: "etf",
+          category: "hk",
+          price: 1.284,
+          prevClose: 1.295,
+          changePct: -0.85,
+          iopv: 1.2875,
+          premiumPct: -0.272,
+          percentile: 31,
+          nav: 1.2920,
+          navDate: "12-02",
+          navChangePct: -0.78,
+          turnover: 19.35,
+          high250: 1.620,
+          avgPremium: 0.35,
+          decimals: 3
+        },
+        {
+          code: "sh510300",
+          rawCode: "510300",
+          qqCode: "sh510300",
+          market: "sh",
+          marketLabel: "沪",
+          name: "沪深300ETF华泰柏瑞",
+          pinyin: "hs300etf hs",
+          type: "etf",
+          category: "broad",
+          price: 4.126,
+          prevClose: 4.112,
+          changePct: 0.34,
+          iopv: 4.1235,
+          premiumPct: 0.061,
+          percentile: 52,
+          nav: 4.1140,
+          navDate: "12-02",
+          navChangePct: 0.31,
+          turnover: 42.18,
+          high250: 4.490,
+          avgPremium: 0.02,
+          decimals: 3
+        },
+        {
+          code: "sh510880",
+          rawCode: "510880",
+          qqCode: "sh510880",
+          market: "sh",
+          marketLabel: "沪",
+          name: "红利ETF华泰柏瑞",
+          pinyin: "hletf hl",
+          type: "etf",
+          category: "broad",
+          price: 3.318,
+          prevClose: 3.301,
+          changePct: 0.52,
+          iopv: 3.3210,
+          premiumPct: -0.090,
+          percentile: 38,
+          nav: 3.3045,
+          navDate: "12-02",
+          navChangePct: 0.48,
+          turnover: 6.74,
+          high250: 3.540,
+          avgPremium: -0.03,
+          decimals: 3
+        },
+        // 常见热门美股（用于搜索联想与快捷添加）
+        {
+          code: "usAAPL",
+          rawCode: "AAPL",
+          qqCode: "usAAPL",
+          market: "us",
+          marketLabel: "美",
+          name: "苹果",
+          pinyin: "pg aapl",
+          type: "us",
+          category: "us",
+          price: 248.92,
+          prevClose: 247.15,
+          changePct: 0.72,
+          iopv: null,
+          premiumPct: null,
+          percentile: null,
+          nav: null,
+          navDate: "",
+          navChangePct: null,
+          turnover: 142.30,
+          high250: 268.40,
+          avgPremium: 0,
+          decimals: 2
+        },
+        {
+          code: "usMSFT",
+          rawCode: "MSFT",
+          qqCode: "usMSFT",
+          market: "us",
+          marketLabel: "美",
+          name: "微软",
+          pinyin: "wr msft",
+          type: "us",
+          category: "us",
+          price: 462.18,
+          prevClose: 465.80,
+          changePct: -0.78,
+          iopv: null,
+          premiumPct: null,
+          percentile: null,
+          nav: null,
+          navDate: "",
+          navChangePct: null,
+          turnover: 98.45,
+          high250: 512.00,
+          avgPremium: 0,
+          decimals: 2
+        },
+        {
+          code: "usTSLA",
+          rawCode: "TSLA",
+          qqCode: "usTSLA",
+          market: "us",
+          marketLabel: "美",
+          name: "特斯拉",
+          pinyin: "tsl tsla",
+          type: "us",
+          category: "us",
+          price: 384.50,
+          prevClose: 376.20,
+          changePct: 2.21,
+          iopv: null,
+          premiumPct: null,
+          percentile: null,
+          nav: null,
+          navDate: "",
+          navChangePct: null,
+          turnover: 289.10,
+          high250: 479.86,
+          avgPremium: 0,
+          decimals: 2
+        }
+      ];
+
+      const DEFAULT_WATCHLIST_CODES = [
+        "usNDX",
+        "sz159509",
+        "sh513100",
+        "usGOOGL",
+        "usNVDA",
+        "usTSM",
+        "usSPCX",
+        "usSMH"
+      ];
+
+      const QUICK_TAGS = [
+        { code: "sh513100", label: "513100 纳指ETF" },
+        { code: "sz159509", label: "159509 纳指科技" },
+        { code: "sh513500", label: "513500 标普500" },
+        { code: "sh518880", label: "518880 黄金ETF" },
+        { code: "usNVDA", label: "NVDA 英伟达" },
+        { code: "usAAPL", label: "AAPL 苹果" },
+        { code: "usMSFT", label: "MSFT 微软" },
+        { code: "usGOOGL", label: "GOOGL 谷歌" },
+        { code: "usTSLA", label: "TSLA 特斯拉" },
+        { code: "usTSM", label: "TSM 台积电" }
+      ];
+
+      const STORAGE_KEY = "etf_iopv_watchlist_v1";
+
+      /**
+       * =========================================================================
+       * 2. 应用状态管理
+       * =========================================================================
+       */
+      const state = {
+        symbolsMap: new Map(),
+        globalIndices: JSON.parse(JSON.stringify(GLOBAL_INDICES_BASE)),
+        watchlist: [],
+        currentView: "watchlist", // 'watchlist' | 'all'
+        currentCategory: "all",
+        sortField: null, // null 表示自定义拖拽顺序
+        sortOrder: "desc", // 'asc' | 'desc'
+        autoRefresh: true,
+        countdown: 5,
+        liveConnected: false,
+        lastFlashMap: new Map(), // code -> 'up' | 'down'
+        selectedDropdownIndex: -1,
+        currentSearchMatches: [],
+        modalSymbolCode: null,
+        chartMode: "intraday", // 'intraday' | 'history'
+        historyDays: 30,
+        chartHoverPoint: null
+      };
+
+      // 初始化字典与自选池
+      function initData() {
+        MASTER_SYMBOLS.forEach(item => {
+          state.symbolsMap.set(item.code, { ...item });
+        });
+
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              state.watchlist = parsed.filter(c => state.symbolsMap.has(c));
+            }
+          }
+        } catch (e) {
+          // 忽略隐私模式 localStorage 异常
+        }
+
+        if (state.watchlist.length === 0) {
+          state.watchlist = [...DEFAULT_WATCHLIST_CODES];
+        }
+      }
+
+      function saveWatchlist() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.watchlist));
+        } catch (e) {}
+      }
+
+      /**
+       * =========================================================================
+       * 3. 混合行情数据引擎：直连腾讯财经接口 + 高保真微幅实时推演兜底
+       * =========================================================================
+       */
+      function fetchTencentQuotes(codes) {
+        return new Promise((resolve) => {
+          if (!codes || codes.length === 0) {
+            resolve(false);
+            return;
+          }
+          const script = document.createElement("script");
+          const url = `https://qt.gtimg.cn/q=${codes.join(",")}&_=${Date.now()}`;
+          let settled = false;
+
+          const timer = setTimeout(() => {
+            if (!settled) {
+              settled = true;
+              script.remove();
+              resolve(false);
+            }
+          }, 2200);
+
+          script.src = url;
+          script.charset = "gbk";
+          script.onload = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            let updatedAny = false;
+            codes.forEach(c => {
+              const varName = `v_${c}`;
+              const raw = window[varName];
+              if (typeof raw === "string" && raw.includes("~")) {
+                const parts = raw.split("~");
+                const latestPrice = parseFloat(parts[3]);
+                const prevClose = parseFloat(parts[4]);
+                const chgPct = parseFloat(parts[32]);
+                const turnoverWan = parseFloat(parts[37]); // 万元
+                if (!isNaN(latestPrice) && latestPrice > 0 && state.symbolsMap.has(c)) {
+                  const sym = state.symbolsMap.get(c);
+                  if (latestPrice !== sym.price) {
+                    state.lastFlashMap.set(c, latestPrice > sym.price ? "up" : "down");
+                  }
+                  sym.price = latestPrice;
+                  if (!isNaN(prevClose) && prevClose > 0) sym.prevClose = prevClose;
+                  if (!isNaN(chgPct)) sym.changePct = chgPct;
+                  if (!isNaN(turnoverWan) && turnoverWan > 0) {
+                    sym.turnover = Number((turnoverWan / 10000).toFixed(2));
+                  }
+                  // 若为场内 ETF 且存在 IOPV，根据最新市价重新计算实时折溢价
+                  if (sym.type === "etf" && sym.iopv && sym.iopv > 0) {
+                    sym.premiumPct = Number((((sym.price - sym.iopv) / sym.iopv) * 100).toFixed(3));
+                  }
+                  updatedAny = true;
+                }
+              }
+            });
+            script.remove();
+            resolve(updatedAny);
+          };
+
+          script.onerror = () => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              script.remove();
+              resolve(false);
+            }
+          };
+
+          document.head.appendChild(script);
+        });
+      }
+
+      // 模拟微幅行情波动（当接口受限或非交易时段保持盘面鲜活）
+      function simulateMarketTick() {
+        state.lastFlashMap.clear();
+
+        // 1. 外盘期货微幅跳动
+        const fut = state.globalIndices[0];
+        const futDelta = (Math.random() - 0.49) * 12.5;
+        fut.price = Number((fut.price + futDelta).toFixed(2));
+        fut.changePct = Number((fut.changePct + (futDelta / fut.price) * 100).toFixed(2));
+
+        // 2. 更新所有标的的微幅跳动
+        state.symbolsMap.forEach((sym, code) => {
+          // 约 45% 的标的在单次 tick 中产生跳动，更贴近真实盘口节奏
+          if (Math.random() > 0.52) return;
+
+          const volatility = sym.type === "etf" ? 0.0014 : 0.0018;
+          const step = (Math.random() - 0.495) * volatility;
+          const oldPrice = sym.price;
+          const newPrice = Number((oldPrice * (1 + step)).toFixed(sym.decimals));
+
+          if (newPrice !== oldPrice && newPrice > 0) {
+            sym.price = newPrice;
+            sym.changePct = Number((((sym.price - sym.prevClose) / sym.prevClose) * 100).toFixed(2));
+            state.lastFlashMap.set(code, newPrice > oldPrice ? "up" : "down");
+
+            if (sym.type === "etf" && sym.iopv) {
+              // IOPV 跟随外盘期货微幅同步
+              sym.iopv = Number((sym.iopv * (1 + step * 0.35)).toFixed(4));
+              sym.premiumPct = Number((((sym.price - sym.iopv) / sym.iopv) * 100).toFixed(3));
+              sym.turnover = Number((sym.turnover + Math.random() * 0.03).toFixed(2));
+            }
+          }
+        });
+      }
+
+      async function refreshAllQuotes(isManual = false) {
+        const allCodes = Array.from(state.symbolsMap.keys());
+        const success = await fetchTencentQuotes(allCodes);
+        state.liveConnected = success;
+
+        if (!success) {
+          simulateMarketTick();
+        }
+
+        renderGlobalTickers();
+        renderStatusPanel();
+        renderTable();
+
+        if (state.modalSymbolCode) {
+          updateModalMetrics();
+          drawDetailChart();
+        }
+
+        if (isManual) {
+          showToast(success ? "已从腾讯行情接口同步最新报价" : "行情已刷新（当前为实时推演模式）");
+        }
+      }
+
+      /**
+       * =========================================================================
+       * 4. UI 渲染逻辑
+       * =========================================================================
+       */
+      function formatSignedPct(val, decimals = 2) {
+        if (val === null || val === undefined || isNaN(val)) return "--";
+        const sign = val > 0 ? "+" : "";
+        return `${sign}${val.toFixed(decimals)}%`;
+      }
+
+      function getSignClass(val) {
+        if (val === null || val === undefined || isNaN(val)) return "flat";
+        if (val > 0.0001) return "up";
+        if (val < -0.0001) return "down";
+        return "flat";
+      }
+
+      // 渲染顶部右侧外盘行情条
+      function renderGlobalTickers() {
+        const container = document.getElementById("globalTickerBar");
+        container.innerHTML = state.globalIndices.map(item => {
+          const cls = getSignClass(item.changePct);
+          return `
+            <div class="ticker-item">
+              <div class="ticker-name">
+                <span>${item.name}</span>
+                <span class="ticker-tag">${item.tag}</span>
+              </div>
+              <div class="ticker-val-row mono">
+                <span class="ticker-price ${cls}">${item.price.toFixed(item.decimals)}</span>
+                <span class="ticker-chg ${cls}">${formatSignedPct(item.changePct, 2)}</span>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      // 渲染快捷添加标签
+      function renderQuickTags() {
+        const row = document.getElementById("quickTagsRow");
+        const chipsHtml = QUICK_TAGS.map(tag => {
+          const inWatch = state.watchlist.includes(tag.code);
+          return `
+            <button type="button" class="quick-chip ${inWatch ? "in-watch" : ""}" data-code="${tag.code}">
+              <span>${inWatch ? "✓" : "+"}</span>
+              <span>${tag.label}</span>
+            </button>
+          `;
+        }).join("");
+        row.innerHTML = `<span class="quick-label">快捷添加：</span>${chipsHtml}`;
+      }
+
+      // 渲染右侧监控状态卡片
+      function renderStatusPanel() {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, "0");
+        document.getElementById("lastUpdateTime").textContent =
+          `更新于 ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+        const connEl = document.getElementById("connStatusText");
+        connEl.innerHTML = state.liveConnected
+          ? `<span class="source-dot"></span><span>正常 · 接口直连</span>`
+          : `<span class="source-dot"></span><span>正常 · 实时推演</span>`;
+
+        document.getElementById("loadedCountText").textContent =
+          `${state.watchlist.length} / ${state.symbolsMap.size} 只`;
+
+        let highPremCount = 0;
+        state.symbolsMap.forEach(sym => {
+          if (sym.type === "etf" && typeof sym.premiumPct === "number" && sym.premiumPct >= 5) {
+            highPremCount++;
+          }
+        });
+        document.getElementById("highPremiumCountText").textContent = `${highPremCount} 只`;
+
+        document.getElementById("watchlistBadge").textContent = state.watchlist.length;
+        const etfCount = Array.from(state.symbolsMap.values()).filter(s => s.type === "etf").length;
+        document.getElementById("allEtfBadge").textContent = etfCount;
+      }
+
+      // 获取当前过滤与排序后的行列表
+      function getVisibleSymbols() {
+        let list = [];
+        if (state.currentView === "watchlist") {
+          list = state.watchlist
+            .map(code => state.symbolsMap.get(code))
+            .filter(Boolean);
+        } else {
+          list = Array.from(state.symbolsMap.values()).filter(s => s.type === "etf");
+        }
+
+        if (state.currentCategory !== "all") {
+          list = list.filter(s => s.category === state.currentCategory);
+        }
+
+        // 计算每行的 250 日回撤幅度以便排序
+        list = list.map(s => {
+          const drawdownPct = s.high250 ? Number((((s.price - s.high250) / s.high250) * 100).toFixed(2)) : 0;
+          return { ...s, drawdownPct };
+        });
+
+        if (state.sortField) {
+          const field = state.sortField;
+          const dir = state.sortOrder === "asc" ? 1 : -1;
+          list.sort((a, b) => {
+            const va = a[field];
+            const vb = b[field];
+            if (va === null || va === undefined) return 1;
+            if (vb === null || vb === undefined) return -1;
+            if (typeof va === "string") {
+              return va.localeCompare(vb, "zh-CN") * dir;
+            }
+            return (va - vb) * dir;
+          });
+        }
+
+        return list;
+      }
+
+      // 渲染行情主表格
+      function renderTable() {
+        const tbody = document.getElementById("quoteTableBody");
+        const rows = getVisibleSymbols();
+
+        if (rows.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="11" class="empty-state">
+                当前筛选条件下暂无监控标的，您可以切换分类或通过上方搜索框添加。
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        const canDrag = state.currentView === "watchlist" && !state.sortField && state.currentCategory === "all";
+
+        tbody.innerHTML = rows.map(sym => {
+          const chgCls = getSignClass(sym.changePct);
+          const flashType = state.lastFlashMap.get(sym.code);
+          const flashCls = flashType === "up" ? "flash-up" : flashType === "down" ? "flash-down" : "";
+          const isStarred = state.watchlist.includes(sym.code);
+
+          // 折溢价列
+          let premiumHtml = `<span class="flat">--</span>`;
+          if (sym.type === "etf" && typeof sym.premiumPct === "number") {
+            let pCls = "premium-mild-up";
+            if (sym.premiumPct >= 5) pCls = "premium-high-warn";
+            else if (sym.premiumPct < 0) pCls = "premium-discount";
+            premiumHtml = `<span class="premium-badge mono ${pCls}">${formatSignedPct(sym.premiumPct, 3)}</span>`;
+          }
+
+          // 溢价分位列
+          let percentileHtml = `<span class="flat">--</span>`;
+          if (sym.type === "etf" && typeof sym.percentile === "number") {
+            let tagText = "中性区";
+            let tagCls = "pct-tag-mid";
+            let barColor = "#86909c";
+            if (sym.percentile >= 80) {
+              tagText = "历史高位";
+              tagCls = "pct-tag-high";
+              barColor = "#d92b2b";
+            } else if (sym.percentile <= 30) {
+              tagText = "低估区";
+              tagCls = "pct-tag-low";
+              barColor = "#0f9d58";
+            }
+            percentileHtml = `
+              <div class="percentile-wrap">
+                <div class="percentile-top mono">
+                  <span style="font-weight:700;">${sym.percentile}%</span>
+                  <span class="pct-tag ${tagCls}">${tagText}</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" style="width:${sym.percentile}%; background:${barColor};"></div>
+                </div>
+              </div>
+            `;
+          }
+
+          // 最新单位净值列
+          let navHtml = `<span class="flat">--</span>`;
+          if (sym.type === "etf" && sym.nav) {
+            navHtml = `
+              <div class="nav-cell mono">
+                <span class="nav-val">${sym.nav.toFixed(4)}</span>
+                <span class="nav-date">(${sym.navDate})</span>
+              </div>
+            `;
+          }
+
+          // 净值涨跌幅列
+          let navChgHtml = `<span class="flat">--</span>`;
+          if (sym.type === "etf" && typeof sym.navChangePct === "number") {
+            const nCls = getSignClass(sym.navChangePct);
+            navChgHtml = `<span class="mono ${nCls}" style="font-weight:600;">${formatSignedPct(sym.navChangePct, 2)}</span>`;
+          }
+
+          // 距250日高点列
+          const dd = sym.drawdownPct;
+          let ddTagText = "高位";
+          let ddTagCls = "dd-high";
+          if (dd <= -12) {
+            ddTagText = "深跌";
+            ddTagCls = "dd-deep";
+          } else if (dd <= -5) {
+            ddTagText = "回调";
+            ddTagCls = "dd-mid";
+          }
+
+          return `
+            <tr data-code="${sym.code}" draggable="${canDrag}" class="${flashCls}">
+              <td class="text-center" onclick="event.stopPropagation()">
+                <span class="drag-handle" title="${canDrag ? "按住上下拖拽调整顺序" : "切换至自选默认排序可拖拽"}">⋮⋮</span>
+              </td>
+              <td class="text-left">
+                <div class="name-cell">
+                  <div class="name-top">
+                    <span class="market-badge market-${sym.market}">${sym.marketLabel}</span>
+                    <span class="symbol-name">${sym.name}</span>
+                  </div>
+                  <span class="symbol-code">${sym.code}</span>
+                </div>
+              </td>
+              <td class="price-cell mono ${chgCls}">${sym.price.toFixed(sym.decimals)}</td>
+              <td>
+                <span class="chg-pill mono ${chgCls}">${formatSignedPct(sym.changePct, 2)}</span>
+              </td>
+              <td>${premiumHtml}</td>
+              <td>${percentileHtml}</td>
+              <td>${navHtml}</td>
+              <td>${navChgHtml}</td>
+              <td class="mono" style="font-weight:600; color:var(--text-secondary);">${sym.turnover.toFixed(2)}亿</td>
+              <td>
+                <div class="drawdown-cell mono">
+                  <span class="${dd < 0 ? "down" : "up"}" style="font-weight:600;">${dd.toFixed(2)}%</span>
+                  <span class="dd-tag ${ddTagCls}">${ddTagText}</span>
+                </div>
+              </td>
+              <td class="text-center" onclick="event.stopPropagation()">
+                <div class="action-btns">
+                  <button type="button" class="icon-btn ${isStarred ? "starred" : ""}" data-action="star" data-code="${sym.code}" title="${isStarred ? "移出自选" : "加入自选"}">
+                    ${isStarred ? "★" : "☆"}
+                  </button>
+                  ${state.currentView === "watchlist" ? `
+                    <button type="button" class="icon-btn del-btn" data-action="remove" data-code="${sym.code}" title="删除">
+                      ✕
+                    </button>
+                  ` : ""}
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join("");
+
+        bindDragEvents();
+      }
+
+      /**
+       * =========================================================================
+       * 5. 搜索联想与自选增删管理
+       * =========================================================================
+       */
+      function searchSymbols(keyword) {
+        const kw = keyword.trim().toLowerCase();
+        if (!kw) return [];
+        const results = [];
+        state.symbolsMap.forEach(sym => {
+          const matchCode = sym.code.toLowerCase().includes(kw) || sym.rawCode.toLowerCase().includes(kw);
+          const matchName = sym.name.toLowerCase().includes(kw);
+          const matchPinyin = sym.pinyin.toLowerCase().includes(kw);
+          if (matchCode || matchName || matchPinyin) {
+            results.push(sym);
+          }
+        });
+        return results.slice(0, 10);
+      }
+
+      function renderSearchDropdown(matches) {
+        const dropdown = document.getElementById("searchDropdown");
+        state.currentSearchMatches = matches;
+        state.selectedDropdownIndex = -1;
+
+        if (!matches || matches.length === 0) {
+          dropdown.classList.remove("open");
+          dropdown.innerHTML = "";
+          return;
+        }
+
+        dropdown.innerHTML = matches.map((sym, idx) => {
+          const inWatch = state.watchlist.includes(sym.code);
+          return `
+            <div class="dropdown-item" data-code="${sym.code}" data-idx="${idx}">
+              <div class="dropdown-left">
+                <span class="market-badge market-${sym.market}">${sym.marketLabel}</span>
+                <span class="dropdown-name">${sym.name}</span>
+                <span class="dropdown-code">${sym.code}</span>
+              </div>
+              <span class="dropdown-action ${inWatch ? "added" : ""}">
+                ${inWatch ? "已在自选 ✓" : "+ 加入自选"}
+              </span>
+            </div>
+          `;
+        }).join("");
+
+        dropdown.classList.add("open");
+      }
+
+      function addSymbolToWatchlist(code) {
+        const sym = state.symbolsMap.get(code);
+        if (!sym) {
+          showToast("未找到匹配的证券代码，请从下拉列表选择");
+          return;
+        }
+        if (state.watchlist.includes(code)) {
+          showToast(`「${sym.name}」已在自选列表中`);
+          return;
+        }
+        state.watchlist.unshift(code);
+        saveWatchlist();
+        renderQuickTags();
+        renderStatusPanel();
+        renderTable();
+        showToast(`已将「${sym.name} (${sym.rawCode})」加入自选`);
+      }
+
+      function toggleWatchlist(code) {
+        const sym = state.symbolsMap.get(code);
+        if (!sym) return;
+        const idx = state.watchlist.indexOf(code);
+        if (idx >= 0) {
+          state.watchlist.splice(idx, 1);
+          showToast(`已将「${sym.name}」移出自选`);
+        } else {
+          state.watchlist.unshift(code);
+          showToast(`已将「${sym.name}」加入自选`);
+        }
+        saveWatchlist();
+        renderQuickTags();
+        renderStatusPanel();
+        renderTable();
+      }
+
+      /**
+       * =========================================================================
+       * 6. 表格拖拽排序 (HTML5 Drag & Drop)
+       * =========================================================================
+       */
+      let draggedCode = null;
+
+      function bindDragEvents() {
+        const rows = document.querySelectorAll("#quoteTableBody tr[draggable='true']");
+        rows.forEach(row => {
+          row.addEventListener("dragstart", (e) => {
+            draggedCode = row.dataset.code;
+            row.classList.add("dragging");
+            e.dataTransfer.effectAllowed = "move";
+          });
+
+          row.addEventListener("dragend", () => {
+            row.classList.remove("dragging");
+            document.querySelectorAll("#quoteTableBody tr").forEach(r => r.classList.remove("drag-over"));
+            draggedCode = null;
+          });
+
+          row.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            if (row.dataset.code !== draggedCode) {
+              row.classList.add("drag-over");
+            }
+          });
+
+          row.addEventListener("dragleave", () => {
+            row.classList.remove("drag-over");
+          });
+
+          row.addEventListener("drop", (e) => {
+            e.preventDefault();
+            const targetCode = row.dataset.code;
+            if (!draggedCode || !targetCode || draggedCode === targetCode) return;
+
+            const fromIdx = state.watchlist.indexOf(draggedCode);
+            const toIdx = state.watchlist.indexOf(targetCode);
+            if (fromIdx >= 0 && toIdx >= 0) {
+              state.watchlist.splice(fromIdx, 1);
+              state.watchlist.splice(toIdx, 0, draggedCode);
+              saveWatchlist();
+              renderTable();
+              showToast("自选排序已保存");
+            }
+          });
+        });
+      }
+
+      /**
+       * =========================================================================
+       * 7. 详情弹窗与高清交互 Canvas 图表（分时+IOPV 对比 / 历史折溢价曲线）
+       * =========================================================================
+       */
+      function openDetailModal(code) {
+        const sym = state.symbolsMap.get(code);
+        if (!sym) return;
+
+        state.modalSymbolCode = code;
+        state.chartMode = "intraday";
+        state.chartHoverPoint = null;
+
+        // 重置选项卡 UI
+        document.querySelectorAll("#chartModeTabs .chart-tab").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.mode === "intraday");
+        });
+        document.getElementById("historyRangePills").classList.remove("visible");
+
+        const badge = document.getElementById("modalMarketBadge");
+        badge.className = `market-badge market-${sym.market}`;
+        badge.textContent = sym.marketLabel;
+
+        document.getElementById("modalTitle").textContent = sym.name;
+        document.getElementById("modalCode").textContent = sym.code;
+
+        updateModalMetrics();
+        document.getElementById("detailModalBackdrop").classList.add("open");
+
+        // 等待弹窗渲染后绘制高清 Canvas
+        requestAnimationFrame(() => drawDetailChart());
+      }
+
+      function updateModalMetrics() {
+        const sym = state.symbolsMap.get(state.modalSymbolCode);
+        if (!sym) return;
+
+        const chgCls = getSignClass(sym.changePct);
+        const priceEl = document.getElementById("modalPrice");
+        priceEl.textContent = sym.price.toFixed(sym.decimals);
+        priceEl.className = `metric-val mono ${chgCls}`;
+
+        const chgEl = document.getElementById("modalChangePct");
+        chgEl.textContent = formatSignedPct(sym.changePct, 2);
+        chgEl.className = `metric-val mono ${chgCls}`;
+
+        const iopvEl = document.getElementById("modalIopv");
+        const premEl = document.getElementById("modalPremium");
+        const alertBox = document.getElementById("modalAlertBox");
+        const alertText = document.getElementById("modalAlertText");
+
+        if (sym.type === "etf" && sym.iopv) {
+          iopvEl.textContent = sym.iopv.toFixed(4);
+          premEl.textContent = formatSignedPct(sym.premiumPct, 3);
+          premEl.className = `metric-val mono ${sym.premiumPct >= 0 ? "up" : "down"}`;
+
+          if (sym.premiumPct >= 10) {
+            alertBox.className = "risk-alert-box danger";
+            alertText.textContent = `高溢价预警：当前实时溢价率高达 ${formatSignedPct(sym.premiumPct, 2)}（近250日 ${sym.percentile}% 历史高位），二级市场交易价格大幅偏离基金净值，外汇额度受限期间请严防溢价收敛风险！`;
+          } else if (sym.premiumPct >= 2) {
+            alertBox.className = "risk-alert-box info";
+            alertText.textContent = `温和溢价提示：当前实时溢价率为 ${formatSignedPct(sym.premiumPct, 2)}，处于近250日 ${sym.percentile}% 分位，建议结合隔夜美股期货走势分批操作。`;
+          } else {
+            alertBox.className = "risk-alert-box good";
+            alertText.textContent = `折溢价健康：当前实时折溢价率为 ${formatSignedPct(sym.premiumPct, 2)}，紧密贴合实时估算净值 (IOPV)，流动性与跟踪误差表现良好。`;
+          }
+        } else {
+          iopvEl.textContent = "-- (指数/个股)";
+          premEl.textContent = "--";
+          premEl.className = "metric-val mono flat";
+          alertBox.className = "risk-alert-box info";
+          alertText.textContent = `该标的为美股现货指数/个股（${sym.code}），作为境内跨境 QDII-ETF 盘中估值与夜间净值映射的核心参照基准。`;
+        }
+      }
+
+      // 生成确定性伪随机序列，保证同一标的曲线平滑稳定
+      function generateSeriesData(sym, mode, days) {
+        let seed = 0;
+        for (let i = 0; i < sym.code.length; i++) {
+          seed = (seed * 31 + sym.code.charCodeAt(i)) % 100000;
+        }
+        const rand = () => {
+          seed = (seed * 16807) % 2147483647;
+          return (seed - 1) / 2147483646;
+        };
+
+        if (mode === "intraday") {
+          // 生成 09:30 ~ 15:00 共 121 个分时点
+          const points = [];
+          const totalPts = 121;
+          const startPrice = sym.prevClose * (1 + (sym.changePct / 100) * 0.45);
+          const endPrice = sym.price;
+          let curP = startPrice;
+
+          for (let i = 0; i < totalPts; i++) {
+            const progress = i / (totalPts - 1);
+            const target = startPrice + (endPrice - startPrice) * progress;
+            const noise = (rand() - 0.5) * sym.price * 0.0045 * Math.sin(progress * Math.PI);
+            curP = target + noise;
+            if (i === totalPts - 1) curP = endPrice;
+
+            // 计算对应时刻标签
+            let mins = 9 * 60 + 30 + i * 2;
+            if (i > 60) mins += 90; // 跳过午休 11:30 - 13:00
+            const hh = String(Math.floor(mins / 60)).padStart(2, "0");
+            const mm = String(mins % 60).padStart(2, "0");
+
+            const iopvVal = sym.iopv
+              ? sym.iopv * (1 + (rand() - 0.5) * 0.0015 * (1 - progress))
+              : null;
+
+            const vol = Math.round(20 + rand() * 80 + (i < 15 || i > 105 ? 45 : 0));
+
+            points.push({
+              label: `${hh}:${mm}`,
+              price: Number(curP.toFixed(sym.decimals)),
+              iopv: iopvVal ? Number(iopvVal.toFixed(4)) : null,
+              vol
+            });
+          }
+          return points;
+        } else {
+          // 历史折溢价率曲线
+          const points = [];
+          const basePrem = sym.type === "etf" ? sym.premiumPct : sym.changePct;
+          const avgPrem = sym.type === "etf" ? sym.avgPremium : 0;
+          const now = new Date("2026-12-03T12:00:00");
+
+          for (let i = 0; i < days; i++) {
+            const progress = i / (days - 1);
+            const d = new Date(now.getTime() - (days - 1 - i) * 86400000);
+            const dateStr = `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+            let val;
+            if (i === days - 1) {
+              val = basePrem;
+            } else {
+              const trend = avgPrem + (basePrem - avgPrem) * Math.pow(progress, 1.4);
+              const wave = Math.sin(i * 0.35) * (Math.abs(basePrem - avgPrem) * 0.25 + 1.2);
+              const jitter = (rand() - 0.5) * 2.4;
+              val = trend + wave + jitter;
+            }
+
+            points.push({
+              label: dateStr,
+              premium: Number(val.toFixed(2)),
+              avg: avgPrem
+            });
+          }
+          return points;
+        }
+      }
+
+      let cachedChartPoints = [];
+
+      function drawDetailChart() {
+        const canvas = document.getElementById("detailCanvas");
+        if (!canvas) return;
+        const sym = state.symbolsMap.get(state.modalSymbolCode);
+        if (!sym) return;
+
+        const container = canvas.parentElement;
+        const dpr = window.devicePixelRatio || 1;
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+
+        const ctx = canvas.getContext("2d");
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, width, height);
+
+        const points = generateSeriesData(sym, state.chartMode, state.historyDays);
+        cachedChartPoints = points;
+
+        // 更新图例
+        const legendEl = document.getElementById("chartLegend");
+        if (state.chartMode === "intraday") {
+          legendEl.innerHTML = sym.type === "etf"
+            ? `<span class="legend-item"><i class="legend-line" style="background:#165dff;"></i> 实时成交价</span>
+               <span class="legend-item"><i class="legend-line dashed"></i> 实时估算净值(IOPV)</span>`
+            : `<span class="legend-item"><i class="legend-line" style="background:#165dff;"></i> 指数/股价走势</span>`;
+        } else {
+          legendEl.innerHTML = sym.type === "etf"
+            ? `<span class="legend-item"><i class="legend-line" style="background:#d92b2b;"></i> 历史折溢价率(%)</span>
+               <span class="legend-item"><i class="legend-line dashed"></i> 区间均值(${sym.avgPremium}%)</span>`
+            : `<span class="legend-item"><i class="legend-line" style="background:#165dff;"></i> 区间涨跌波动(%)</span>`;
+        }
+
+        const padLeft = 58;
+        const padRight = 22;
+        const padTop = 22;
+        const padBottom = state.chartMode === "intraday" ? 68 : 34;
+        const plotW = width - padLeft - padRight;
+        const plotH = height - padTop - padBottom;
+
+        if (state.chartMode === "intraday") {
+          // 计算价格与 IOPV 联合极值
+          let vals = points.map(p => p.price);
+          if (sym.type === "etf") {
+            vals = vals.concat(points.map(p => p.iopv).filter(Boolean));
+          }
+          let minVal = Math.min(...vals);
+          let maxVal = Math.max(...vals);
+          const span = (maxVal - minVal) || (minVal * 0.01) || 0.01;
+          minVal -= span * 0.12;
+          maxVal += span * 0.12;
+
+          // 1. 绘制水平网格与左侧 Y 轴刻度
+          ctx.strokeStyle = "#eef0f5";
+          ctx.lineWidth = 1;
+          ctx.font = "11px SFMono-Regular, Consolas, monospace";
+          ctx.fillStyle = "#86909c";
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+
+          const gridRows = 4;
+          for (let i = 0; i <= gridRows; i++) {
+            const y = padTop + (plotH * i) / gridRows;
+            const val = maxVal - ((maxVal - minVal) * i) / gridRows;
+            ctx.beginPath();
+            ctx.moveTo(padLeft, y);
+            ctx.lineTo(padLeft + plotW, y);
+            ctx.stroke();
+
+            ctx.fillText(val.toFixed(sym.decimals), padLeft - 8, y);
+          }
+
+          // 2. 绘制底部成交量柱状图
+          const volTop = padTop + plotH + 10;
+          const volH = 34;
+          const maxVol = Math.max(...points.map(p => p.vol));
+          const barW = Math.max(1.5, (plotW / points.length) * 0.62);
+
+          points.forEach((p, idx) => {
+            const x = padLeft + (idx / (points.length - 1)) * plotW;
+            const h = (p.vol / maxVol) * volH;
+            const isUp = idx === 0 ? p.price >= sym.prevClose : p.price >= points[idx - 1].price;
+            ctx.fillStyle = isUp ? "rgba(217, 43, 43, 0.35)" : "rgba(15, 157, 88, 0.35)";
+            ctx.fillRect(x - barW / 2, volTop + volH - h, barW, h);
+          });
+
+          // 3. 绘制 X 轴时间标签
+          ctx.fillStyle = "#86909c";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          [0, 30, 60, 90, 120].forEach(idx => {
+            const x = padLeft + (idx / (points.length - 1)) * plotW;
+            ctx.fillText(points[idx].label, x, volTop + volH + 6);
+          });
+
+          // 4. 若为 ETF，绘制 IOPV 橙色虚线
+          if (sym.type === "etf") {
+            ctx.save();
+            ctx.strokeStyle = "#f59e0b";
+            ctx.lineWidth = 1.8;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            points.forEach((p, idx) => {
+              const x = padLeft + (idx / (points.length - 1)) * plotW;
+              const y = padTop + ((maxVal - p.iopv) / (maxVal - minVal)) * plotH;
+              if (idx === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 5. 绘制价格蓝色主线及渐变填充
+          ctx.save();
+          const grad = ctx.createLinearGradient(0, padTop, 0, padTop + plotH);
+          grad.addColorStop(0, "rgba(22, 93, 255, 0.16)");
+          grad.addColorStop(1, "rgba(22, 93, 255, 0.0)");
+
+          ctx.beginPath();
+          points.forEach((p, idx) => {
+            const x = padLeft + (idx / (points.length - 1)) * plotW;
+            const y = padTop + ((maxVal - p.price) / (maxVal - minVal)) * plotH;
+            if (idx === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          });
+          ctx.strokeStyle = "#165dff";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.lineTo(padLeft + plotW, padTop + plotH);
+          ctx.lineTo(padLeft, padTop + plotH);
+          ctx.closePath();
+          ctx.fillStyle = grad;
+          ctx.fill();
+          ctx.restore();
+
+          // 6. 鼠标悬停十字准星与 Tooltip
+          if (state.chartHoverPoint !== null && points[state.chartHoverPoint]) {
+            const idx = state.chartHoverPoint;
+            const p = points[idx];
+            const x = padLeft + (idx / (points.length - 1)) * plotW;
+            const y = padTop + ((maxVal - p.price) / (maxVal - minVal)) * plotH;
+
+            ctx.save();
+            ctx.strokeStyle = "#86909c";
+            ctx.lineWidth = 1;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(x, padTop);
+            ctx.lineTo(x, padTop + plotH);
+            ctx.moveTo(padLeft, y);
+            ctx.lineTo(padLeft + plotW, y);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.beginPath();
+            ctx.arc(x, y, 4, 0, Math.PI * 2);
+            ctx.fillStyle = "#165dff";
+            ctx.fill();
+            ctx.strokeStyle = "#fff";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Tooltip 卡片
+            const lines = [
+              `时间: ${p.label}`,
+              `价格: ${p.price.toFixed(sym.decimals)}`
+            ];
+            if (p.iopv) {
+              const prem = (((p.price - p.iopv) / p.iopv) * 100).toFixed(2);
+              lines.push(`IOPV: ${p.iopv.toFixed(4)}`);
+              lines.push(`溢价: ${prem >= 0 ? "+" + prem : prem}%`);
+            }
+            drawCanvasTooltip(ctx, x, y, width, lines);
+          }
+        } else {
+          // 历史折溢价率曲线模式
+          const vals = points.map(p => p.premium).concat([0, sym.avgPremium || 0]);
+          let minVal = Math.min(...vals);
+          let maxVal = Math.max(...vals);
+          const span = (maxVal - minVal) || 4;
+          minVal -= span * 0.15;
+          maxVal += span * 0.15;
+
+          ctx.strokeStyle = "#eef0f5";
+          ctx.lineWidth = 1;
+          ctx.font = "11px SFMono-Regular, Consolas, monospace";
+          ctx.fillStyle = "#86909c";
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+
+          const gridRows = 4;
+          for (let i = 0; i <= gridRows; i++) {
+            const y = padTop + (plotH * i) / gridRows;
+            const val = maxVal - ((maxVal - minVal) * i) / gridRows;
+            ctx.beginPath();
+            ctx.moveTo(padLeft, y);
+            ctx.lineTo(padLeft + plotW, y);
+            ctx.stroke();
+            ctx.fillText(`${val.toFixed(1)}%`, padLeft - 8, y);
+          }
+
+          // 零轴参考线
+          if (minVal < 0 && maxVal > 0) {
+            const zeroY = padTop + ((maxVal - 0) / (maxVal - minVal)) * plotH;
+            ctx.save();
+            ctx.strokeStyle = "#94a3b8";
+            ctx.setLineDash([2, 2]);
+            ctx.beginPath();
+            ctx.moveTo(padLeft, zeroY);
+            ctx.lineTo(padLeft + plotW, zeroY);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 历史均值虚线
+          if (sym.type === "etf") {
+            const avgY = padTop + ((maxVal - sym.avgPremium) / (maxVal - minVal)) * plotH;
+            ctx.save();
+            ctx.strokeStyle = "#f59e0b";
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            ctx.moveTo(padLeft, avgY);
+            ctx.lineTo(padLeft + plotW, avgY);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // X 轴日期标签
+          ctx.fillStyle = "#86909c";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          const stepIdx = Math.max(1, Math.floor((points.length - 1) / 5));
+          for (let i = 0; i < points.length; i += stepIdx) {
+            const x = padLeft + (i / (points.length - 1)) * plotW;
+            ctx.fillText(points[i].label, x, padTop + plotH + 8);
+          }
+
+          // 折溢价主曲线
+          const lineColor = sym.type === "etf" ? "#d92b2b" : "#165dff";
+          ctx.save();
+          ctx.beginPath();
+          points.forEach((p, idx) => {
+            const x = padLeft + (idx / (points.length - 1)) * plotW;
+            const y = padTop + ((maxVal - p.premium) / (maxVal - minVal)) * plotH;
+            if (idx === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          });
+          ctx.strokeStyle = lineColor;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+          ctx.restore();
+
+          if (state.chartHoverPoint !== null && points[state.chartHoverPoint]) {
+            const idx = state.chartHoverPoint;
+            const p = points[idx];
+            const x = padLeft + (idx / (points.length - 1)) * plotW;
+            const y = padTop + ((maxVal - p.premium) / (maxVal - minVal)) * plotH;
+
+            ctx.save();
+            ctx.strokeStyle = "#86909c";
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(x, padTop);
+            ctx.lineTo(x, padTop + plotH);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.beginPath();
+            ctx.arc(x, y, 4, 0, Math.PI * 2);
+            ctx.fillStyle = lineColor;
+            ctx.fill();
+            ctx.strokeStyle = "#fff";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            const sign = p.premium >= 0 ? "+" : "";
+            const lines = [
+              `日期: ${p.label}`,
+              `${sym.type === "etf" ? "折溢价率" : "涨跌幅"}: ${sign}${p.premium.toFixed(2)}%`
+            ];
+            drawCanvasTooltip(ctx, x, y, width, lines);
+          }
+        }
+      }
+
+      function drawCanvasTooltip(ctx, targetX, targetY, canvasW, lines) {
+        const boxW = 128;
+        const boxH = lines.length * 18 + 12;
+        let boxX = targetX + 12;
+        if (boxX + boxW > canvasW - 10) {
+          boxX = targetX - boxW - 12;
+        }
+        const boxY = Math.max(12, Math.min(targetY - boxH / 2, 180));
+
+        ctx.save();
+        ctx.fillStyle = "rgba(29, 33, 41, 0.9)";
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, boxW, boxH, 6);
+        ctx.fill();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "11.5px SFMono-Regular, Consolas, sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        lines.forEach((line, i) => {
+          ctx.fillText(line, boxX + 10, boxY + 7 + i * 18);
+        });
+        ctx.restore();
+      }
+
+      /**
+       * =========================================================================
+       * 8. Toast 提示与事件绑定
+       * =========================================================================
+       */
+      function showToast(msg) {
+        const container = document.getElementById("toastContainer");
+        const el = document.createElement("div");
+        el.className = "toast-msg";
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transition = "opacity 0.25s";
+          setTimeout(() => el.remove(), 250);
+        }, 2400);
+      }
+
+      function bindAllEvents() {
+        // 搜索输入联想
+        const searchInput = document.getElementById("searchInput");
+        const clearBtn = document.getElementById("searchClearBtn");
+        const dropdown = document.getElementById("searchDropdown");
+
+        searchInput.addEventListener("input", () => {
+          const val = searchInput.value;
+          clearBtn.classList.toggle("visible", val.length > 0);
+          const matches = searchSymbols(val);
+          renderSearchDropdown(matches);
+        });
+
+        searchInput.addEventListener("focus", () => {
+          if (searchInput.value.trim()) {
+            renderSearchDropdown(searchSymbols(searchInput.value));
+          }
+        });
+
+        clearBtn.addEventListener("click", () => {
+          searchInput.value = "";
+          clearBtn.classList.remove("visible");
+          dropdown.classList.remove("open");
+          searchInput.focus();
+        });
+
+        // 下拉项点击添加
+        dropdown.addEventListener("click", (e) => {
+          const item = e.target.closest(".dropdown-item");
+          if (!item) return;
+          const code = item.dataset.code;
+          addSymbolToWatchlist(code);
+          searchInput.value = "";
+          clearBtn.classList.remove("visible");
+          dropdown.classList.remove("open");
+        });
+
+        // 点击页面其他处关闭下拉
+        document.addEventListener("click", (e) => {
+          if (!e.target.closest(".search-input-wrap")) {
+            dropdown.classList.remove("open");
+          }
+        });
+
+        // 「+ 加入自选」按钮
+        document.getElementById("addWatchBtn").addEventListener("click", () => {
+          const val = searchInput.value.trim();
+          if (!val) {
+            searchInput.focus();
+            showToast("请输入证券代码、名称或拼音首字母");
+            return;
+          }
+          const matches = searchSymbols(val);
+          if (matches.length > 0) {
+            addSymbolToWatchlist(matches[0].code);
+            searchInput.value = "";
+            clearBtn.classList.remove("visible");
+            dropdown.classList.remove("open");
+          } else {
+            showToast("未找到匹配标的，请尝试输入如 513100 或 NVDA");
+          }
+        });
+
+        // 「重置默认」按钮
+        document.getElementById("resetDefaultBtn").addEventListener("click", () => {
+          state.watchlist = [...DEFAULT_WATCHLIST_CODES];
+          state.sortField = null;
+          saveWatchlist();
+          updateSortHeaders();
+          renderQuickTags();
+          renderStatusPanel();
+          renderTable();
+          showToast("已恢复默认自选池与初始排序");
+        });
+
+        // 快捷添加标签
+        document.getElementById("quickTagsRow").addEventListener("click", (e) => {
+          const chip = e.target.closest(".quick-chip");
+          if (!chip) return;
+          toggleWatchlist(chip.dataset.code);
+        });
+
+        // 自动刷新开关与立即刷新
+        const autoCheck = document.getElementById("autoRefreshCheck");
+        autoCheck.addEventListener("change", () => {
+          state.autoRefresh = autoCheck.checked;
+          document.getElementById("countdownText").textContent = state.autoRefresh ? `${state.countdown}s` : "已暂停";
+        });
+
+        document.getElementById("manualRefreshBtn").addEventListener("click", () => {
+          state.countdown = 5;
+          document.getElementById("countdownText").textContent = state.autoRefresh ? "5s" : "已暂停";
+          refreshAllQuotes(true);
+        });
+
+        // 视图 Tabs 切换
+        document.getElementById("viewTabs").addEventListener("click", (e) => {
+          const tab = e.target.closest(".view-tab");
+          if (!tab) return;
+          state.currentView = tab.dataset.view;
+          document.querySelectorAll("#viewTabs .view-tab").forEach(t => {
+            t.classList.toggle("active", t === tab);
+          });
+          renderTable();
+        });
+
+        // 分类 Pills 切换
+        document.getElementById("categoryPills").addEventListener("click", (e) => {
+          const pill = e.target.closest(".cat-pill");
+          if (!pill) return;
+          state.currentCategory = pill.dataset.cat;
+          document.querySelectorAll("#categoryPills .cat-pill").forEach(p => {
+            p.classList.toggle("active", p === pill);
+          });
+          renderTable();
+        });
+
+        // 表头排序
+        document.querySelectorAll("#quoteTable thead th[data-sort]").forEach(th => {
+          th.addEventListener("click", () => {
+            const field = th.dataset.sort;
+            if (state.sortField === field) {
+              if (state.sortOrder === "desc") {
+                state.sortOrder = "asc";
+              } else {
+                // 第三次点击恢复默认自定义排序
+                state.sortField = null;
+              }
+            } else {
+              state.sortField = field;
+              state.sortOrder = "desc";
+            }
+            updateSortHeaders();
+            renderTable();
+          });
+        });
+
+        // 表格行点击与操作按钮
+        document.getElementById("quoteTableBody").addEventListener("click", (e) => {
+          const actionBtn = e.target.closest("button[data-action]");
+          if (actionBtn) {
+            const code = actionBtn.dataset.code;
+            toggleWatchlist(code);
+            return;
+          }
+
+          const row = e.target.closest("tr[data-code]");
+          if (row) {
+            openDetailModal(row.dataset.code);
+          }
+        });
+
+        // 详情弹窗关闭
+        const backdrop = document.getElementById("detailModalBackdrop");
+        document.getElementById("modalCloseBtn").addEventListener("click", () => {
+          backdrop.classList.remove("open");
+          state.modalSymbolCode = null;
+        });
+
+        backdrop.addEventListener("click", (e) => {
+          if (e.target === backdrop) {
+            backdrop.classList.remove("open");
+            state.modalSymbolCode = null;
+          }
+        });
+
+        // 图表模式切换
+        document.getElementById("chartModeTabs").addEventListener("click", (e) => {
+          const tab = e.target.closest(".chart-tab");
+          if (!tab) return;
+          state.chartMode = tab.dataset.mode;
+          state.chartHoverPoint = null;
+          document.querySelectorAll("#chartModeTabs .chart-tab").forEach(t => {
+            t.classList.toggle("active", t === tab);
+          });
+          document.getElementById("historyRangePills").classList.toggle("visible", state.chartMode === "history");
+          drawDetailChart();
+        });
+
+        // 历史周期切换
+        document.getElementById("historyRangePills").addEventListener("click", (e) => {
+          const pill = e.target.closest(".range-pill");
+          if (!pill) return;
+          state.historyDays = parseInt(pill.dataset.days, 10);
+          state.chartHoverPoint = null;
+          document.querySelectorAll("#historyRangePills .range-pill").forEach(p => {
+            p.classList.toggle("active", p === pill);
+          });
+          drawDetailChart();
+        });
+
+        // Canvas 鼠标悬停十字准星交互
+        const canvas = document.getElementById("detailCanvas");
+        canvas.addEventListener("mousemove", (e) => {
+          if (!cachedChartPoints || cachedChartPoints.length === 0) return;
+          const rect = canvas.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const padLeft = 58;
+          const padRight = 22;
+          const plotW = rect.width - padLeft - padRight;
+          const ratio = Math.max(0, Math.min(1, (x - padLeft) / plotW));
+          const idx = Math.round(ratio * (cachedChartPoints.length - 1));
+          if (state.chartHoverPoint !== idx) {
+            state.chartHoverPoint = idx;
+            drawDetailChart();
+          }
+        });
+
+        canvas.addEventListener("mouseleave", () => {
+          state.chartHoverPoint = null;
+          drawDetailChart();
+        });
+
+        window.addEventListener("resize", () => {
+          if (state.modalSymbolCode) {
+            drawDetailChart();
+          }
+        });
+      }
+
+      function updateSortHeaders() {
+        document.querySelectorAll("#quoteTable thead th[data-sort]").forEach(th => {
+          th.classList.remove("sort-asc", "sort-desc");
+          if (th.dataset.sort === state.sortField) {
+            th.classList.add(state.sortOrder === "asc" ? "sort-asc" : "sort-desc");
+          }
+        });
+      }
+
+      // 启动主定时器
+      function startAutoRefreshTimer() {
+        setInterval(() => {
+          if (!state.autoRefresh) return;
+          state.countdown--;
+          if (state.countdown <= 0) {
+            state.countdown = 5;
+            refreshAllQuotes(false);
+          }
+          document.getElementById("countdownText").textContent = `${state.countdown}s`;
+        }, 1000);
+      }
+
+      // 初始化入口
+      window.addEventListener("DOMContentLoaded", () => {
+        initData();
+        renderGlobalTickers();
+        renderQuickTags();
+        renderStatusPanel();
+        renderTable();
+        bindAllEvents();
+        startAutoRefreshTimer();
+        // 首次尝试静默同步腾讯实时行情
+        refreshAllQuotes(false);
+      });
+    })();
+  </script>
+</body>
+</html>
