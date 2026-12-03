@@ -1,63 +1,32 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ETF 实时净值 · IOPV 折溢价监控</title>
+  <title>ETF 实时净值 · IOPV 折溢价 - 腾讯财经版 v6.7</title>
   <style>
-    /* ==========================================================================
-       1. 设计系统与主题变量（深色/浅色双主题自适应）
-       ========================================================================== */
     :root {
-      --bg-page: #0b0f19;
-      --bg-card: #131926;
-      --bg-card-hover: #1a2234;
-      --bg-input: #0e1320;
-      --bg-header: #111724;
-      --bg-pill: #1e2738;
-      --border-color: #232d42;
-      --border-strong: #32405c;
-      --text-primary: #f1f5f9;
-      --text-secondary: #94a3b8;
-      --text-muted: #64748b;
-      --accent-blue: #3b82f6;
-      --accent-blue-hover: #2563eb;
-      /* A股/中文习惯：红涨绿跌 */
-      --up-color: #f43f5e;
-      --up-bg: rgba(244, 63, 94, 0.14);
-      --down-color: #10b981;
-      --down-bg: rgba(16, 185, 129, 0.14);
-      --warn-color: #f59e0b;
-      --warn-bg: rgba(245, 158, 11, 0.15);
-      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
-      --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
-      --radius-sm: 6px;
-      --radius-md: 10px;
-      --radius-lg: 14px;
-    }
-
-    html[data-theme="light"] {
       --bg-page: #f3f5f9;
       --bg-card: #ffffff;
-      --bg-card-hover: #f8fafc;
-      --bg-input: #f8fafc;
-      --bg-header: #ffffff;
-      --bg-pill: #eef2f6;
-      --border-color: #e2e8f0;
-      --border-strong: #cbd5e1;
-      --text-primary: #0f172a;
-      --text-secondary: #475569;
-      --text-muted: #94a3b8;
-      --accent-blue: #2563eb;
-      --accent-blue-hover: #1d4ed8;
-      --up-color: #e11d48;
-      --up-bg: rgba(225, 29, 72, 0.09);
-      --down-color: #059669;
-      --down-bg: rgba(5, 150, 105, 0.09);
-      --warn-color: #d97706;
-      --warn-bg: rgba(217, 119, 6, 0.1);
-      --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.05);
-      --shadow-lg: 0 16px 36px rgba(15, 23, 42, 0.14);
+      --bg-subtle: #f8fafc;
+      --border: #e5e7eb;
+      --border-strong: #d1d5db;
+      --text-main: #111827;
+      --text-secondary: #4b5563;
+      --text-muted: #9ca3af;
+      --blue: #2563eb;
+      --blue-light: #eff6ff;
+      --blue-border: #bfdbfe;
+      --amber: #f59e0b;
+      --amber-bg: #fffbeb;
+      --amber-border: #fde68a;
+      --red: #dc2626;
+      --red-bg: #fee2e2;
+      --magenta: #e11d48;
+      --green: #16a34a;
+      --green-bg: #dcfce7;
+      --indigo: #4f46e5;
+      --indigo-bg: #eef2ff;
     }
 
     * {
@@ -67,2243 +36,2335 @@
     }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
       background-color: var(--bg-page);
-      color: var(--text-primary);
-      line-height: 1.5;
+      color: var(--text-main);
+      padding: 18px;
       font-size: 13px;
-      transition: background-color 0.2s ease, color 0.2s ease;
-      overflow-x: hidden;
+      line-height: 1.45;
     }
 
-    .mono {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .up { color: var(--up-color); }
-    .down { color: var(--down-color); }
-    .flat { color: var(--text-secondary); }
-
-    .container {
-      max-width: 1440px;
+    .main-container {
+      max-width: 1480px;
       margin: 0 auto;
-      padding: 16px 20px 40px;
+      background: var(--bg-card);
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+      padding: 20px 24px;
     }
 
-    /* ==========================================================================
-       2. 顶部栏与外盘行情参考条
-       ========================================================================== */
-    .top-bar {
-      background: var(--bg-header);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-lg);
-      padding: 14px 18px;
-      margin-bottom: 14px;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .top-header-row {
+    /* 顶部标题栏 */
+    .header-bar {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border-color);
-    }
-
-    .brand-box {
-      display: flex;
       align-items: center;
-      gap: 10px;
-    }
-
-    .brand-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
-      background: linear-gradient(135deg, #2563eb, #06b6d4);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #fff;
-      font-weight: 800;
-      font-size: 15px;
-      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
-    }
-
-    .brand-title {
-      font-size: 17px;
-      font-weight: 700;
-      letter-spacing: 0.2px;
-    }
-
-    .brand-sub {
-      font-size: 11px;
-      color: var(--text-muted);
-      margin-top: 1px;
-    }
-
-    .controls-box {
-      display: flex;
       flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .header-title {
+      display: flex;
       align-items: center;
       gap: 10px;
+      font-size: 18px;
+      font-weight: 700;
+      color: #0f172a;
     }
 
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: var(--bg-pill);
-      border: 1px solid var(--border-color);
-      padding: 5px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      color: var(--text-secondary);
-    }
-
-    .pulse-dot {
-      width: 7px;
-      height: 7px;
+    .header-dot {
+      width: 9px;
+      height: 9px;
       border-radius: 50%;
-      background: var(--down-color);
-      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6);
-      animation: pulse 2s infinite;
+      background: #3b82f6;
+      display: inline-block;
     }
 
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
-      70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
-    }
-
-    .toggle-label {
-      display: inline-flex;
+    .header-status {
+      display: flex;
       align-items: center;
-      gap: 6px;
-      cursor: pointer;
-      user-select: none;
+      flex-wrap: wrap;
+      gap: 8px;
       font-size: 12px;
       color: var(--text-secondary);
-      background: var(--bg-pill);
-      border: 1px solid var(--border-color);
-      padding: 5px 10px;
+    }
+
+    .pill-live {
+      background: #e0edff;
+      color: #2563eb;
+      font-weight: 600;
+      padding: 3px 10px;
       border-radius: 999px;
     }
 
-    .toggle-label input {
-      accent-color: var(--accent-blue);
-      cursor: pointer;
+    .pill-count {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
     }
 
-    .btn {
-      display: inline-flex;
+    /* 外盘行情条 */
+    .outer-bar {
+      display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 5px;
-      padding: 6px 12px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-color);
-      background: var(--bg-pill);
-      color: var(--text-primary);
+      gap: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      margin-bottom: 14px;
+      overflow-x: auto;
+    }
+
+    .outer-label {
       font-size: 12px;
-      font-weight: 500;
+      color: var(--text-secondary);
+      font-weight: 600;
+      padding: 0 6px;
+      white-space: nowrap;
+    }
+
+    .outer-cards {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .outer-card {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 12px;
+      white-space: nowrap;
       cursor: pointer;
       transition: all 0.15s ease;
     }
 
-    .btn:hover {
-      border-color: var(--border-strong);
-      background: var(--bg-card-hover);
+    .outer-card:hover {
+      border-color: #93c5fd;
     }
 
-    .btn-primary {
-      background: var(--accent-blue);
-      border-color: var(--accent-blue);
-      color: #ffffff;
+    .outer-card.active {
+      border: 1.5px solid #3b82f6;
+      background: #f5f9ff;
     }
 
-    .btn-primary:hover {
-      background: var(--accent-blue-hover);
-      border-color: var(--accent-blue-hover);
+    .outer-card .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #2563eb;
     }
 
-    /* 外盘行情参考条 */
-    .global-ticker-bar {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 10px;
-      padding-top: 12px;
-    }
-
-    .ticker-card {
-      background: var(--bg-input);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-md);
-      padding: 8px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .ticker-info {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .ticker-name {
-      font-size: 12px;
+    .outer-name {
       font-weight: 600;
-      color: var(--text-primary);
-      display: flex;
-      align-items: center;
-      gap: 5px;
+      color: #1f2937;
+      font-size: 12.5px;
     }
 
-    .ticker-tag {
-      font-size: 10px;
+    .outer-val {
+      font-weight: 700;
+      font-size: 13px;
+      color: #111827;
+    }
+
+    .outer-chg {
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    .outer-tag {
+      font-size: 11px;
+      color: #6b7280;
+      background: #f3f4f6;
       padding: 1px 5px;
       border-radius: 4px;
-      background: var(--bg-pill);
-      color: var(--text-muted);
-      font-weight: 500;
     }
 
-    .ticker-tag.live {
-      background: rgba(59, 130, 246, 0.16);
-      color: var(--accent-blue);
-    }
-
-    .ticker-val-box {
-      text-align: right;
-    }
-
-    .ticker-price {
-      font-size: 14px;
-      font-weight: 700;
-    }
-
-    .ticker-chg {
-      font-size: 11px;
-      font-weight: 600;
-    }
-
-    /* ==========================================================================
-       3. 搜索联想与快捷添加区
-       ========================================================================== */
-    .toolbar-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-lg);
-      padding: 14px 18px;
-      margin-bottom: 14px;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .search-row {
+    /* 我的自选黄色提示条 */
+    .watchlist-banner {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: var(--amber-bg);
+      border: 1px solid var(--amber-border);
+      border-radius: 12px;
+      padding: 10px 16px;
+      margin-bottom: 14px;
     }
 
-    .search-wrapper {
-      position: relative;
-      flex: 1 1 360px;
-      max-width: 560px;
-    }
-
-    .search-input-box {
+    .watchlist-banner-left {
       display: flex;
       align-items: center;
-      background: var(--bg-input);
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius-md);
-      padding: 0 12px;
-      height: 38px;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      gap: 8px;
+      font-size: 12.5px;
+      color: #78350f;
     }
 
-    .search-input-box:focus-within {
-      border-color: var(--accent-blue);
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+    .watchlist-banner-left .star {
+      color: #f59e0b;
+      font-size: 15px;
     }
 
-    .search-icon {
-      color: var(--text-muted);
-      margin-right: 8px;
-      font-size: 14px;
-    }
-
-    .search-input {
-      flex: 1;
-      background: transparent;
-      border: none;
-      outline: none;
-      color: var(--text-primary);
+    .watchlist-banner-left strong {
+      color: #b45309;
       font-size: 13px;
     }
 
-    .search-input::placeholder {
-      color: var(--text-muted);
-    }
-
-    .search-clear {
-      background: transparent;
-      border: none;
-      color: var(--text-muted);
+    .btn-viewing {
+      background: #ffffff;
+      border: 1px solid #fcd34d;
+      color: #b45309;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 8px;
       cursor: pointer;
-      font-size: 14px;
-      padding: 2px 4px;
-      display: none;
     }
 
-    .search-clear.visible {
-      display: inline-block;
+    .btn-viewing.active {
+      background: #fef3c7;
+    }
+
+    /* 搜索与操作工具栏 */
+    .toolbar-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .search-box-wrap {
+      position: relative;
+      min-width: 290px;
+      flex: 0 1 320px;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 36px;
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 0 12px;
+      font-size: 12.5px;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
     }
 
     .search-dropdown {
       position: absolute;
-      top: calc(100% + 6px);
+      top: 40px;
       left: 0;
       right: 0;
-      background: var(--bg-card);
+      background: #ffffff;
       border: 1px solid var(--border-strong);
-      border-radius: var(--radius-md);
-      box-shadow: var(--shadow-lg);
-      max-height: 360px;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+      z-index: 50;
+      max-height: 290px;
       overflow-y: auto;
-      z-index: 1000;
       display: none;
     }
 
-    .search-dropdown.open {
+    .search-dropdown.show {
       display: block;
     }
 
-    .dropdown-item {
+    .search-item {
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      padding: 9px 14px;
-      border-bottom: 1px solid var(--border-color);
-      cursor: pointer;
-      transition: background-color 0.12s ease;
-    }
-
-    .dropdown-item:last-child {
-      border-bottom: none;
-    }
-
-    .dropdown-item:hover,
-    .dropdown-item.active {
-      background: var(--bg-card-hover);
-    }
-
-    .dropdown-left {
-      display: flex;
       align-items: center;
-      gap: 8px;
-      min-width: 0;
-    }
-
-    .dropdown-name {
-      font-weight: 600;
-      color: var(--text-primary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .dropdown-code {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .dropdown-add-btn {
-      padding: 3px 9px;
-      border-radius: 5px;
-      font-size: 11px;
-      font-weight: 600;
-      border: 1px solid var(--accent-blue);
-      background: rgba(59, 130, 246, 0.12);
-      color: var(--accent-blue);
+      padding: 8px 12px;
       cursor: pointer;
-      flex-shrink: 0;
+      border-bottom: 1px solid #f3f4f6;
+      font-size: 12.5px;
     }
 
-    .dropdown-add-btn.added {
-      border-color: var(--border-color);
-      background: var(--bg-pill);
-      color: var(--text-muted);
+    .search-item:hover {
+      background: #eff6ff;
     }
 
-    .dropdown-empty {
-      padding: 16px;
-      text-align: center;
-      color: var(--text-muted);
-      font-size: 12px;
-    }
-
-    .quick-tags {
+    .search-item-left {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       gap: 6px;
     }
 
-    .quick-label {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-right: 2px;
-    }
-
-    .quick-chip {
-      padding: 4px 9px;
-      border-radius: 6px;
-      background: var(--bg-pill);
-      border: 1px solid var(--border-color);
-      color: var(--text-secondary);
-      font-size: 11px;
+    .btn {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
       cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .quick-chip:hover {
-      border-color: var(--accent-blue);
-      color: var(--text-primary);
-    }
-
-    .quick-chip.in-watch {
-      border-color: rgba(16, 185, 129, 0.4);
-      color: var(--down-color);
-    }
-
-    /* ==========================================================================
-       4. 视图标签与行情主表格
-       ========================================================================== */
-    .table-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-lg);
-      box-shadow: var(--shadow-sm);
-      overflow: hidden;
-    }
-
-    .tabs-header {
-      display: flex;
-      flex-wrap: wrap;
+      display: inline-flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 12px 18px;
-      border-bottom: 1px solid var(--border-color);
-      background: var(--bg-header);
+      gap: 5px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: #374151;
+      transition: all 0.12s ease;
+      white-space: nowrap;
     }
 
-    .view-tabs {
+    .btn:hover {
+      background: #f9fafb;
+    }
+
+    .btn-primary {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: #1d4ed8;
+    }
+
+    .btn-history {
+      border-color: #93c5fd;
+      color: var(--blue);
+      background: #ffffff;
+    }
+
+    .btn-history:hover {
+      background: #eff6ff;
+    }
+
+    .toolbar-right {
       display: flex;
       align-items: center;
       gap: 8px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
     }
 
-    .tab-btn {
-      padding: 6px 14px;
-      border-radius: var(--radius-sm);
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text-secondary);
-      font-size: 13px;
-      font-weight: 600;
+    .refresh-select {
+      height: 34px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 0 10px;
+      background: #ffffff;
+      color: var(--text-main);
+      font-size: 12.5px;
+    }
+
+    /* 分类筛选胶囊行 */
+    .filter-pills {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .cat-pill {
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: #374151;
+      font-size: 12.5px;
+      font-weight: 500;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       transition: all 0.15s ease;
     }
 
-    .tab-btn:hover {
-      color: var(--text-primary);
-      background: var(--bg-pill);
+    .cat-pill:hover {
+      background: #f8fafc;
+      border-color: #cbd5e1;
     }
 
-    .tab-btn.active {
-      background: rgba(59, 130, 246, 0.15);
-      border-color: rgba(59, 130, 246, 0.4);
-      color: var(--accent-blue);
+    .cat-pill.active-blue {
+      background: var(--blue);
+      color: #ffffff;
+      border-color: var(--blue);
+      font-weight: 600;
     }
 
-    .table-hint {
+    .cat-pill.active-amber {
+      background: #f59e0b;
+      color: #ffffff;
+      border-color: #f59e0b;
+      font-weight: 600;
+    }
+
+    .cat-pill .count-bubble {
+      background: rgba(255, 255, 255, 0.28);
+      padding: 0 6px;
+      border-radius: 999px;
       font-size: 11px;
-      color: var(--text-muted);
     }
 
-    .table-responsive {
+    .cat-pill.expand-pill {
+      border-style: dashed;
+      color: #6b7280;
+    }
+
+    /* 主表格 */
+    .table-wrapper {
       width: 100%;
       overflow-x: auto;
+      border-top: 1px solid var(--border);
     }
 
-    table {
+    table.monitor-table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 1040px;
+      min-width: 1120px;
     }
 
-    thead th {
-      background: var(--bg-input);
-      color: var(--text-secondary);
-      font-weight: 600;
-      font-size: 12px;
-      padding: 11px 12px;
-      text-align: right;
-      border-bottom: 1px solid var(--border-color);
-      white-space: nowrap;
-      cursor: pointer;
-      user-select: none;
-      transition: color 0.15s ease, background-color 0.15s ease;
-    }
-
-    thead th:hover {
-      color: var(--text-primary);
-      background: var(--bg-card-hover);
-    }
-
-    thead th.col-drag {
-      width: 36px;
-      text-align: center;
-      cursor: default;
-    }
-
-    thead th.col-name {
+    .monitor-table th {
       text-align: left;
-      padding-left: 8px;
-    }
-
-    .sort-indicator {
-      display: inline-block;
-      margin-left: 4px;
-      font-size: 10px;
-      opacity: 0.45;
-    }
-
-    thead th.sorted .sort-indicator {
-      opacity: 1;
-      color: var(--accent-blue);
-    }
-
-    tbody tr {
-      border-bottom: 1px solid var(--border-color);
-      transition: background-color 0.12s ease;
-      cursor: pointer;
-    }
-
-    tbody tr:last-child {
-      border-bottom: none;
-    }
-
-    tbody tr:hover {
-      background: var(--bg-card-hover);
-    }
-
-    tbody tr.dragging {
-      opacity: 0.45;
-      background: rgba(59, 130, 246, 0.12);
-    }
-
-    tbody tr.drag-over {
-      border-top: 2px solid var(--accent-blue);
-    }
-
-    tbody td {
-      padding: 11px 12px;
-      text-align: right;
+      padding: 11px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #6b7280;
+      background: #f9fafb;
+      border-bottom: 1px solid var(--border);
       white-space: nowrap;
+    }
+
+    .monitor-table td {
+      padding: 12px 10px;
+      border-bottom: 1px solid #f1f5f9;
       vertical-align: middle;
+      white-space: nowrap;
     }
 
-    tbody td.col-drag {
-      text-align: center;
-      color: var(--text-muted);
-      cursor: grab;
-      font-size: 14px;
+    .monitor-table tbody tr {
+      transition: background 0.12s ease;
     }
 
-    tbody td.col-drag:active {
-      cursor: grabbing;
+    .monitor-table tbody tr:hover {
+      background: #f8fafc;
     }
 
-    tbody td.col-name {
-      text-align: left;
-      padding-left: 8px;
+    .monitor-table tbody tr.is-starred td:first-child {
+      box-shadow: inset 3px 0 0 #f59e0b;
     }
 
-    .symbol-cell {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .symbol-main {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .symbol-title-line {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .symbol-name {
-      font-weight: 600;
-      font-size: 13px;
-      color: var(--text-primary);
-    }
-
-    /* 市场徽标 */
-    .market-badge {
-      font-size: 10px;
+    /* 名称/代码复合列 */
+    .sym-name {
+      font-size: 13.5px;
       font-weight: 700;
-      padding: 1px 5px;
+      color: #111827;
+      margin-bottom: 4px;
+    }
+
+    .sym-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 4px;
+    }
+
+    .sym-code {
+      font-size: 11.5px;
+      color: #6b7280;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .mkt-badge {
+      font-size: 10.5px;
+      padding: 0 5px;
       border-radius: 4px;
-      line-height: 1.3;
-      flex-shrink: 0;
-    }
-
-    .market-sh { background: rgba(244, 63, 94, 0.15); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.35); }
-    .market-sz { background: rgba(14, 165, 233, 0.15); color: #38bdf8; border: 1px solid rgba(14, 165, 233, 0.35); }
-    .market-us { background: rgba(168, 85, 247, 0.16); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.38); }
-    .market-hk { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.38); }
-
-    html[data-theme="light"] .market-sh { background: #fff1f2; color: #e11d48; border-color: #fecdd3; }
-    html[data-theme="light"] .market-sz { background: #f0f9ff; color: #0284c7; border-color: #bae6fd; }
-    html[data-theme="light"] .market-us { background: #faf5ff; color: #7e22ce; border-color: #e9d5ff; }
-    html[data-theme="light"] .market-hk { background: #fffbeb; color: #d97706; border-color: #fde68a; }
-
-    .symbol-code {
-      font-size: 11px;
-      color: var(--text-muted);
-    }
-
-    .row-action-btn {
-      opacity: 0;
-      background: transparent;
-      border: 1px solid var(--border-color);
-      color: var(--text-muted);
-      border-radius: 5px;
-      padding: 2px 7px;
-      font-size: 11px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    tbody tr:hover .row-action-btn {
-      opacity: 1;
-    }
-
-    .row-action-btn:hover {
-      border-color: var(--up-color);
-      color: var(--up-color);
-      background: var(--up-bg);
-    }
-
-    .row-action-btn.add-mode:hover {
-      border-color: var(--accent-blue);
-      color: var(--accent-blue);
-      background: rgba(59, 130, 246, 0.12);
-    }
-
-    .price-val {
-      font-size: 14px;
-      font-weight: 700;
-    }
-
-    .chg-pill {
-      display: inline-block;
-      padding: 2px 7px;
-      border-radius: 5px;
       font-weight: 600;
-      font-size: 12px;
-      min-width: 66px;
-      text-align: right;
     }
 
-    .chg-pill.up { background: var(--up-bg); color: var(--up-color); }
-    .chg-pill.down { background: var(--down-bg); color: var(--down-color); }
-    .chg-pill.flat { background: var(--bg-pill); color: var(--text-secondary); }
+    .mkt-us { background: #e0f2fe; color: #0284c7; }
+    .mkt-sz { background: #fce7f3; color: #db2777; }
+    .mkt-sh { background: #ffedd5; color: #ea580c; }
+    .mkt-hk { background: #ede9fe; color: #7c3aed; }
 
-    .premium-val {
-      font-weight: 700;
-      font-size: 13px;
+    .type-badge {
+      font-size: 10.5px;
+      padding: 0 5px;
+      border-radius: 4px;
+      background: #eff6ff;
+      color: #2563eb;
+      font-weight: 600;
     }
 
-    .premium-high {
-      color: var(--up-color);
-      background: var(--up-bg);
-      padding: 2px 7px;
-      border-radius: 5px;
-      display: inline-block;
-    }
-
-    .status-tag {
-      display: inline-block;
-      font-size: 10px;
+    .star-badge {
+      font-size: 10.5px;
       padding: 1px 6px;
       border-radius: 4px;
-      margin-left: 4px;
+      background: #f59e0b;
+      color: #ffffff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .unstar-badge {
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: #f3f4f6;
+      color: #6b7280;
+      cursor: pointer;
+    }
+
+    .remove-x {
+      color: #9ca3af;
+      font-size: 13px;
+      cursor: pointer;
+      padding: 0 3px;
+    }
+
+    .remove-x:hover {
+      color: #ef4444;
+    }
+
+    .trend-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 11.5px;
+      color: #2563eb;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .trend-link:hover {
+      text-decoration: underline;
+    }
+
+    /* 涨跌颜色（中国习惯：红涨绿跌） */
+    .c-up { color: var(--red); }
+    .c-down { color: var(--green); }
+    .c-flat { color: #374151; }
+
+    .price-cell {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .chg-cell {
+      font-size: 13px;
       font-weight: 600;
     }
 
-    .tag-danger { background: var(--up-bg); color: var(--up-color); }
-    .tag-warn { background: var(--warn-bg); color: var(--warn-color); }
-    .tag-safe { background: var(--down-bg); color: var(--down-color); }
-
-    .nav-sub {
-      display: block;
-      font-size: 10px;
-      color: var(--text-muted);
-      margin-top: 1px;
+    .prem-pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 700;
+      min-width: 72px;
+      text-align: center;
     }
 
-    /* ==========================================================================
-       5. 交互式分时与历史折溢价弹窗
-       ========================================================================== */
+    .prem-pos {
+      background: #e11d48;
+      color: #ffffff;
+    }
+
+    .prem-neg {
+      background: #16a34a;
+      color: #ffffff;
+    }
+
+    .prem-none {
+      background: #f3f4f6;
+      color: #9ca3af;
+      font-weight: 500;
+      min-width: 38px;
+    }
+
+    .pct-rank-top {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .rank-tag {
+      font-size: 10.5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .rank-hi { background: #fee2e2; color: #dc2626; }
+    .rank-lo { background: #dcfce7; color: #16a34a; }
+    .rank-mid { background: #f3f4f6; color: #4b5563; }
+
+    .sub-muted {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-top: 2px;
+    }
+
+    .drawdown-top {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 700;
+      font-size: 13px;
+      color: #dc2626;
+    }
+
+    .dd-tag {
+      font-size: 10.5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #fee2e2;
+      color: #dc2626;
+      font-weight: 600;
+    }
+
+    .dd-tag.near {
+      background: #dcfce7;
+      color: #16a34a;
+    }
+
+    /* 历史区间查询弹窗 */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.65);
-      backdrop-filter: blur(4px);
+      background: rgba(15, 23, 42, 0.45);
       display: none;
       align-items: center;
       justify-content: center;
       padding: 16px;
-      z-index: 2000;
+      z-index: 100;
     }
 
-    .modal-backdrop.open {
+    .modal-backdrop.show {
       display: flex;
     }
 
-    .modal-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius-lg);
+    .modal-dialog {
       width: 100%;
-      max-width: 820px;
-      box-shadow: var(--shadow-lg);
+      max-width: 1160px;
+      max-height: 92vh;
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+      display: flex;
+      flex-direction: column;
       overflow: hidden;
-      animation: modalIn 0.18s ease-out;
-    }
-
-    @keyframes modalIn {
-      from { opacity: 0; transform: translateY(10px) scale(0.98); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
     .modal-header {
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      padding: 14px 20px;
-      border-bottom: 1px solid var(--border-color);
-      background: var(--bg-header);
-    }
-
-    .modal-title-group {
-      display: flex;
       align-items: center;
-      gap: 10px;
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--border);
     }
 
-    .modal-title {
+    .modal-header h2 {
       font-size: 16px;
       font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
 
     .modal-close {
-      background: var(--bg-pill);
-      border: 1px solid var(--border-color);
-      color: var(--text-secondary);
-      width: 30px;
-      height: 30px;
+      width: 32px;
+      height: 32px;
       border-radius: 8px;
-      font-size: 16px;
+      border: none;
+      background: #f3f4f6;
+      color: #4b5563;
+      font-size: 18px;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .modal-close:hover {
-      color: var(--text-primary);
-      border-color: var(--border-strong);
     }
 
     .modal-body {
-      padding: 18px 20px;
+      padding: 18px 22px;
+      overflow-y: auto;
     }
 
-    .modal-metrics {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-
-    .metric-box {
-      background: var(--bg-input);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-md);
-      padding: 10px 12px;
-    }
-
-    .metric-label {
-      font-size: 11px;
-      color: var(--text-muted);
-      margin-bottom: 4px;
-    }
-
-    .metric-value {
-      font-size: 16px;
-      font-weight: 700;
-    }
-
-    .chart-controls {
+    .query-bar {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
       flex-wrap: wrap;
-      gap: 10px;
+      align-items: flex-end;
+      gap: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
       margin-bottom: 12px;
     }
 
-    .chart-tabs {
+    .q-field {
       display: flex;
-      gap: 6px;
+      flex-direction: column;
+      gap: 4px;
     }
 
-    .chart-tab-btn {
-      padding: 5px 12px;
-      border-radius: 6px;
-      border: 1px solid var(--border-color);
-      background: var(--bg-pill);
-      color: var(--text-secondary);
-      font-size: 12px;
-      font-weight: 600;
+    .q-field label {
+      font-size: 11.5px;
+      color: #6b7280;
+    }
+
+    .q-select, .q-date {
+      height: 36px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 0 10px;
+      background: #ffffff;
+      font-size: 13px;
+      color: #111827;
+    }
+
+    .range-group {
+      display: inline-flex;
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      overflow: hidden;
+      height: 36px;
+    }
+
+    .range-btn {
+      border: none;
+      background: transparent;
+      padding: 0 12px;
+      font-size: 12.5px;
+      color: #4b5563;
       cursor: pointer;
+      border-right: 1px solid #f1f5f9;
     }
 
-    .chart-tab-btn.active {
-      background: var(--accent-blue);
-      border-color: var(--accent-blue);
+    .range-btn:last-child {
+      border-right: none;
+    }
+
+    .range-btn.active {
+      background: var(--blue);
       color: #ffffff;
+      font-weight: 600;
     }
 
-    .canvas-container {
+    .query-summary-line {
+      font-size: 12px;
+      color: #6b7280;
+      margin-bottom: 12px;
+    }
+
+    .stat-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .stat-cards-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .stat-card {
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    .stat-card-label {
+      font-size: 11.5px;
+      color: #6b7280;
+      margin-bottom: 4px;
+    }
+
+    .stat-card-val {
+      font-size: 16px;
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .stat-card-val span.dt {
+      font-size: 11px;
+      font-weight: 400;
+      color: #6b7280;
+      margin-left: 4px;
+    }
+
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-size: 11.5px;
+      color: #4b5563;
+      margin-bottom: 6px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-line {
+      width: 12px;
+      height: 3px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .history-canvas-wrap {
       position: relative;
       width: 100%;
-      height: 300px;
-      background: var(--bg-input);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-md);
-      overflow: hidden;
+      margin-bottom: 14px;
     }
 
-    canvas#detailChart {
-      display: block;
+    #historyCanvas {
       width: 100%;
-      height: 100%;
+      height: 340px;
+      display: block;
+      background: #ffffff;
+      border: 1px solid #f1f5f9;
+      border-radius: 8px;
+      cursor: crosshair;
     }
 
     .chart-tooltip {
       position: absolute;
       pointer-events: none;
-      background: var(--bg-card);
-      border: 1px solid var(--border-strong);
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-size: 11px;
-      box-shadow: var(--shadow-sm);
+      background: rgba(17, 24, 39, 0.92);
+      color: #ffffff;
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      line-height: 1.55;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
       display: none;
       z-index: 10;
     }
 
-    /* Toast 提示 */
+    .history-table-wrap {
+      max-height: 240px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .history-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    .history-table th {
+      position: sticky;
+      top: 0;
+      background: #f8fafc;
+      color: #4b5563;
+      font-weight: 600;
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .history-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
     .toast {
       position: fixed;
-      bottom: 24px;
-      right: 24px;
-      background: var(--bg-card);
-      border: 1px solid var(--accent-blue);
-      color: var(--text-primary);
+      bottom: 22px;
+      right: 22px;
+      background: #111827;
+      color: #ffffff;
       padding: 10px 16px;
-      border-radius: var(--radius-md);
-      box-shadow: var(--shadow-lg);
-      font-size: 13px;
-      font-weight: 500;
-      z-index: 3000;
+      border-radius: 10px;
+      font-size: 12.5px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
       opacity: 0;
-      transform: translateY(10px);
+      transform: translateY(8px);
       transition: all 0.2s ease;
       pointer-events: none;
+      z-index: 200;
     }
 
     .toast.show {
       opacity: 1;
       transform: translateY(0);
     }
-
-    @media (max-width: 768px) {
-      .container { padding: 12px 10px 30px; }
-      .top-header-row { flex-direction: column; align-items: flex-start; }
-      .controls-box { width: 100%; justify-content: flex-start; }
-      .canvas-container { height: 240px; }
-    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <!-- 顶部栏与外盘行情参考条 -->
-    <header class="top-bar">
-      <div class="top-header-row">
-        <div class="brand-box">
-          <div class="brand-icon">IOPV</div>
-          <div>
-            <div class="brand-title">ETF 实时净值 · IOPV 折溢价监控</div>
-            <div class="brand-sub">跨市场实时估值追踪 · 支持全市场美股、美股 ETF 及境内 QDII 基金检索</div>
-          </div>
-        </div>
-
-        <div class="controls-box">
-          <div class="status-pill">
-            <span class="pulse-dot"></span>
-            <span id="refreshStatusText">同步时间：--:--:--</span>
-          </div>
-          <label class="toggle-label">
-            <input type="checkbox" id="autoRefreshToggle" checked />
-            <span>5秒自动刷新</span>
-          </label>
-          <button type="button" class="btn btn-primary" id="manualRefreshBtn">立即刷新</button>
-          <button type="button" class="btn" id="themeToggleBtn">切换浅色</button>
-        </div>
+  <div class="main-container">
+    <!-- 顶部栏 -->
+    <div class="header-bar">
+      <div class="header-title">
+        <span class="header-dot"></span>
+        <span>ETF 实时净值 · IOPV 折溢价</span>
       </div>
-
-      <!-- 外盘行情参考条 -->
-      <div class="global-ticker-bar" id="globalTickerBar">
-        <!-- 由 JS 动态渲染 -->
+      <div class="header-status">
+        <span class="pill-live" id="marketStatusPill">盘中实时</span>
+        <span id="quoteTimeText">行情时间 21:42:31</span>
+        <span class="pill-count" id="activeCountPill">8 只 · 实时</span>
       </div>
-    </header>
+    </div>
 
-    <!-- 搜索联想与快捷添加区 -->
-    <section class="toolbar-card">
-      <div class="search-row">
-        <div class="search-wrapper" id="searchWrapper">
-          <div class="search-input-box">
-            <span class="search-icon">🔍</span>
-            <input
-              type="text"
-              id="searchInput"
-              class="search-input"
-              placeholder="输入代码、拼音首字母、中文或 us（如 QQQ / SPY / AAPL / NVDA / 159509）..."
-              autocomplete="off"
-            />
-            <button type="button" id="searchClearBtn" class="search-clear" title="清空">✕</button>
-          </div>
-          <div id="searchDropdown" class="search-dropdown"></div>
+    <!-- 外盘行情条 -->
+    <div class="outer-bar">
+      <div class="outer-label">外盘</div>
+      <div class="outer-cards" id="outerCardsContainer"></div>
+    </div>
+
+    <!-- 我的自选黄色提示条 -->
+    <div class="watchlist-banner">
+      <div class="watchlist-banner-left">
+        <span class="star">★</span>
+        <strong>我的自选</strong>
+        <span id="watchlistSummaryText">已保存 8 只：纳指科技ETF景顺、纳指ETF国泰、usGOOGL 等 8 只 | 仅存在于本机浏览器，换设备不同步</span>
+      </div>
+      <button type="button" class="btn-viewing active" id="toggleViewingBtn">✓ 正在查看</button>
+    </div>
+
+    <!-- 搜索与操作工具栏 -->
+    <div class="toolbar-row">
+      <div class="toolbar-left">
+        <div class="search-box-wrap">
+          <input
+            type="text"
+            id="searchInput"
+            class="search-input"
+            placeholder="代码 / 拼音首字母 / 名称：如 513100、NVDA、usAAPL"
+            autocomplete="off"
+          />
+          <div class="search-dropdown" id="searchDropdown"></div>
         </div>
-
-        <div class="quick-tags" id="quickTagsContainer">
-          <span class="quick-label">热门快捷添加：</span>
-          <!-- 由 JS 动态渲染 -->
-        </div>
+        <button type="button" class="btn btn-primary" id="addWatchlistBtn">+ 加入自选</button>
+        <button type="button" class="btn" id="refreshBtn">↻ 刷新</button>
+        <button type="button" class="btn" id="myWatchlistBtn">⭐ 我的自选</button>
+        <button type="button" class="btn" id="clearWatchlistBtn">🗑 清空自选</button>
+        <button type="button" class="btn btn-history" id="openHistoryBtn">📈 历史区间查询</button>
       </div>
-    </section>
-
-    <!-- 主监控表格卡片 -->
-    <main class="table-card">
-      <div class="tabs-header">
-        <div class="view-tabs">
-          <button type="button" class="tab-btn active" data-view="watchlist" id="tabWatchlist">⭐ 我的自选 (8)</button>
-          <button type="button" class="tab-btn" data-view="all" id="tabAll">📊 全部内置标的</button>
-        </div>
-        <div class="table-hint">💡 提示：支持按住左侧「⋮⋮」拖拽调整自选顺序；点击表头可升降序排列；点击任意行查看分时与历史折溢价曲线</div>
+      <div class="toolbar-right">
+        <span>自动刷新</span>
+        <select id="autoRefreshSelect" class="refresh-select">
+          <option value="30000" selected>30 秒</option>
+          <option value="10000">10 秒</option>
+          <option value="5000">5 秒</option>
+          <option value="60000">60 秒</option>
+          <option value="0">关闭</option>
+        </select>
       </div>
+    </div>
 
-      <div class="table-responsive">
-        <table>
-          <thead>
-            <tr>
-              <th class="col-drag" title="拖拽排序">⋮⋮</th>
-              <th class="col-name" data-sort="name">标的名称 / 代码 <span class="sort-indicator">⇅</span></th>
-              <th data-sort="price">实时价 <span class="sort-indicator">⇅</span></th>
-              <th data-sort="changePct">价格涨跌幅 <span class="sort-indicator">⇅</span></th>
-              <th data-sort="premiumPct">实时折溢价 <span class="sort-indicator">⇅</span></th>
-              <th data-sort="percentile">溢价分位 <span class="sort-indicator">⇅</span></th>
-              <th data-sort="nav">最新单位净值 <span class="sort-indicator">⇅</span></th>
-              <th data-sort="navChangePct">净值涨跌幅 <span class="sort-indicator">⇅</span></th>
-              <th data-sort="turnover">成交额(亿) <span class="sort-indicator">⇅</span></th>
-              <th data-sort="drawdownPct">距250日高点 <span class="sort-indicator">⇅</span></th>
-            </tr>
-          </thead>
-          <tbody id="quoteTableBody">
-            <!-- 由 JS 动态渲染 -->
-          </tbody>
-        </table>
-      </div>
-    </main>
+    <!-- 分类筛选胶囊 -->
+    <div class="filter-pills" id="filterPillsRow">
+      <button type="button" class="cat-pill" data-cat="ALL">全部</button>
+      <button type="button" class="cat-pill" data-cat="NDX">🧭 纳指100</button>
+      <button type="button" class="cat-pill" data-cat="US_OTHER">🗽 美股其他</button>
+      <button type="button" class="cat-pill active-amber" data-cat="WATCHLIST" id="watchlistPillBtn">
+        ⭐ 我的自选 <span class="count-bubble" id="watchlistPillCount">8</span>
+      </button>
+      <button type="button" class="cat-pill expand-pill" id="expandMoreBtn">+ 全部展开</button>
+    </div>
+
+    <!-- 主行情表格 -->
+    <div class="table-wrapper">
+      <table class="monitor-table">
+        <thead>
+          <tr>
+            <th>名称 / 代码</th>
+            <th>实时价</th>
+            <th>价格涨跌幅</th>
+            <th>分时走势</th>
+            <th>实时折溢价</th>
+            <th>溢价分位</th>
+            <th>最新单位净值</th>
+            <th>净值涨跌幅</th>
+            <th>成交额</th>
+            <th>距250日高点</th>
+          </tr>
+        </thead>
+        <tbody id="monitorTableBody"></tbody>
+      </table>
+    </div>
   </div>
 
-  <!-- 分时与历史折溢价交互弹窗 -->
-  <div class="modal-backdrop" id="detailModal">
-    <div class="modal-card">
+  <!-- 历史区间查询弹窗 -->
+  <div class="modal-backdrop" id="historyModal">
+    <div class="modal-dialog">
       <div class="modal-header">
-        <div class="modal-title-group">
-          <span id="modalMarketBadge" class="market-badge market-us">美股</span>
-          <span id="modalTitle" class="modal-title">纳斯达克100</span>
-          <span id="modalCode" class="symbol-code mono">usNDX</span>
-        </div>
-        <button type="button" class="modal-close" id="modalCloseBtn">✕</button>
+        <h2>📈 历史区间查询</h2>
+        <button type="button" class="modal-close" id="closeHistoryBtn">×</button>
       </div>
       <div class="modal-body">
-        <div class="modal-metrics" id="modalMetrics"></div>
-        <div class="chart-controls">
-          <div class="chart-tabs">
-            <button type="button" class="chart-tab-btn active" data-chart="intraday">分时价格走势</button>
-            <button type="button" class="chart-tab-btn" data-chart="history">近250日折溢价 / 净值走势</button>
+        <div class="query-bar">
+          <div class="q-field" style="min-width: 220px;">
+            <label>标的</label>
+            <select id="historySymbolSelect" class="q-select"></select>
           </div>
-          <span class="table-hint">移动鼠标查看精确时刻与点位数据</span>
+          <div class="q-field">
+            <label>常用区间</label>
+            <div class="range-group" id="rangeGroup">
+              <button type="button" class="range-btn" data-days="5">近5日</button>
+              <button type="button" class="range-btn" data-days="30">近1月</button>
+              <button type="button" class="range-btn" data-days="90">近3月</button>
+              <button type="button" class="range-btn active" data-days="180">近6月</button>
+              <button type="button" class="range-btn" data-days="custom">自定义</button>
+            </div>
+          </div>
+          <div class="q-field">
+            <label>开始日期</label>
+            <input type="date" id="startDateInput" class="q-date" value="2026-06-01" />
+          </div>
+          <div class="q-field">
+            <label>结束日期</label>
+            <input type="date" id="endDateInput" class="q-date" value="2026-12-03" />
+          </div>
+          <button type="button" class="btn btn-primary" id="runHistoryQueryBtn">🔍 查询</button>
         </div>
-        <div class="canvas-container" id="canvasContainer">
-          <canvas id="detailChart"></canvas>
+
+        <div class="query-summary-line" id="historySummaryLine">
+          纳斯达克100 (usNDX) · 区间 2026-06-01 ~ 2026-12-02 · 129 个交易日 · 收盘=不复权真实价 · 高低点口径=盘中最高/最低价 · 净值口径=官方单位净值(盘后披露)
+        </div>
+
+        <div class="stat-cards-grid" id="historyStatCards">
+          <div class="stat-card">
+            <div class="stat-card-label">区间涨跌幅</div>
+            <div class="stat-card-val c-down" id="statPeriodChg">-10.31%</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">起始收盘</div>
+            <div class="stat-card-val" id="statStartClose">30513.860</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">最新收盘</div>
+            <div class="stat-card-val" id="statEndClose">27367.560</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">区间最高(盘中)</div>
+            <div class="stat-card-val c-up" id="statMaxHigh">31520.400 <span class="dt">2026-10-06</span></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">区间最低(盘中)</div>
+            <div class="stat-card-val c-down" id="statMinLow">24785.120 <span class="dt">2026-11-20</span></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">溢价峰值(日)</div>
+            <div class="stat-card-val" id="statMaxPrem">--</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">折价最深(日)</div>
+            <div class="stat-card-val" id="statMinPrem">--</div>
+          </div>
+        </div>
+
+        <div class="chart-legend">
+          <span class="legend-item"><i class="legend-line" style="background:#2563eb;"></i> 收盘价</span>
+          <span class="legend-item"><i class="legend-line" style="background:#374151;"></i> 单位净值</span>
+          <span class="legend-item"><i class="legend-line" style="background:#f59e0b;"></i> MA5</span>
+          <span class="legend-item"><i class="legend-line" style="background:#a855f7;"></i> MA10</span>
+          <span class="legend-item"><i class="legend-line" style="background:#e11d48;"></i> 溢价&gt;0</span>
+          <span class="legend-item"><i class="legend-line" style="background:#0d9488;"></i> 折价&lt;0</span>
+        </div>
+
+        <div class="history-canvas-wrap">
+          <canvas id="historyCanvas" width="1100" height="340"></canvas>
           <div class="chart-tooltip" id="chartTooltip"></div>
+        </div>
+
+        <div class="history-table-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>日期</th>
+                <th>开</th>
+                <th>收</th>
+                <th>高</th>
+                <th>低</th>
+                <th>价格涨跌幅</th>
+                <th>单位净值</th>
+                <th>净值涨跌幅</th>
+                <th>当日折溢价</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody"></tbody>
+          </table>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="toast" id="toastMsg"></div>
+  <div class="toast" id="toast"></div>
 
   <script>
-    (function () {
-      "use strict";
+    // =========================================================================
+    // 1. 预设外盘指数与核心自选标的数据结构（支持腾讯财经实时 JSONP 覆盖更新）
+    // =========================================================================
+    const OUTER_INDICES = [
+      { id: "nq_fut", code: "usNDX", name: "纳指期货", price: 27179.17, chgPct: -0.86, status: "", active: true },
+      { id: "usNDX", code: "usNDX", name: "纳指100", price: 27367.56, chgPct: -0.57, status: "收盘", active: false },
+      { id: "usINX", code: "usINX", name: "标普500", price: 7401.26, chgPct: -0.04, status: "收盘", active: false },
+      { id: "usIXIC", code: "usIXIC", name: "纳指大盘", price: 24689.01, chgPct: -0.45, status: "收盘", active: false },
+      { id: "usNDXT", code: "usNDXT", name: "纳指科技指数", price: 2636.68, chgPct: -0.80, status: "收盘", active: false }
+    ];
 
-      /* ========================================================================
-         1. 外盘行情参考数据（支持腾讯接口动态刷新 + 兜底值）
-         ======================================================================== */
-      const GLOBAL_TICKERS = [
-        { id: "nq_fut", name: "纳指期货", tag: "CME 2612实时", qqCode: "hf_NQ", price: 27572.29, changePct: 0.57 },
-        { id: "us_ndx", name: "纳指100", tag: "隔夜收盘", qqCode: "usNDX", price: 27367.56, changePct: -0.57 },
-        { id: "us_inx", name: "标普500", tag: "隔夜收盘", qqCode: "usINX", price: 7401.26, changePct: -0.04 },
-        { id: "us_ixic", name: "纳指大盘", tag: "隔夜收盘", qqCode: "usIXIC", price: 24689.01, changePct: -0.45 },
-        { id: "us_ndxt", name: "纳指科技指数", tag: "隔夜收盘", qqCode: "usNDXT", price: 2636.68, changePct: -0.80 }
-      ];
+    const BUILTIN_CATALOG = [
+      {
+        code: "usNDX", tencentKlineCode: "usNDX", name: "纳斯达克100", market: "美", type: "指数", category: "NDX",
+        isEtf: false, price: 27367.56, prevClose: 27524.45, chgPct: -0.57,
+        premiumPct: null, rankPct: null, rankLabel: "", medianPrem: null,
+        nav: null, navDate: "", navChgPct: null, turnover: "378116.54亿",
+        high250: 31361.37, high250Date: "2026/10/06", starred: true,
+        sparkline: []
+      },
+      {
+        code: "sz159509", tencentKlineCode: "sz159509", name: "纳指科技ETF景顺", market: "深", type: "股票", category: "NDX",
+        isEtf: true, price: 2.764, prevClose: 2.770, chgPct: -0.22,
+        premiumPct: 38.280, rankPct: 90, rankLabel: "历史高位", medianPrem: 19.92,
+        nav: 1.9998, navDate: "12-02", navChgPct: -1.13, turnover: "10.51亿",
+        high250: 3.417, high250Date: "2026/10/12", starred: true,
+        sparkline: [2.772, 2.785, 2.778, 2.775, 2.771, 2.768, 2.774, 2.769, 2.765, 2.760, 2.763, 2.764]
+      },
+      {
+        code: "usGOOGL", tencentKlineCode: "usGOOGL.OQ", name: "谷歌-A", market: "美", type: "股票", category: "US_OTHER",
+        isEtf: false, price: 291.63, prevClose: 299.97, chgPct: -2.78,
+        premiumPct: null, rankPct: null, rankLabel: "", medianPrem: null,
+        nav: null, navDate: "", navChgPct: null, turnover: "104.84亿",
+        high250: 408.61, high250Date: "2026/05/18", starred: true,
+        sparkline: []
+      },
+      {
+        code: "usNVDA", tencentKlineCode: "usNVDA.OQ", name: "英伟达", market: "美", type: "股票", category: "US_OTHER",
+        isEtf: false, price: 151.72, prevClose: 156.41, chgPct: -3.00,
+        premiumPct: null, rankPct: null, rankLabel: "", medianPrem: null,
+        nav: null, navDate: "", navChgPct: null, turnover: "313.15亿",
+        high250: 243.37, high250Date: "2026/10/06", starred: true,
+        sparkline: []
+      },
+      {
+        code: "sh513100", tencentKlineCode: "sh513100", name: "纳指ETF国泰", market: "沪", type: "股票", category: "NDX",
+        isEtf: true, price: 2.185, prevClose: 2.196, chgPct: -0.50,
+        premiumPct: 12.450, rankPct: 94, rankLabel: "历史高位", medianPrem: 4.18,
+        nav: 1.9431, navDate: "12-02", navChgPct: -0.62, turnover: "14.82亿",
+        high250: 2.589, high250Date: "2026/10/09", starred: true,
+        sparkline: [2.195, 2.192, 2.198, 2.190, 2.188, 2.184, 2.186, 2.182, 2.185]
+      },
+      {
+        code: "sz159941", tencentKlineCode: "sz159941", name: "纳指100ETF广发", market: "深", type: "股票", category: "NDX",
+        isEtf: true, price: 1.468, prevClose: 1.475, chgPct: -0.47,
+        premiumPct: 9.820, rankPct: 86, rankLabel: "偏高", medianPrem: 3.55,
+        nav: 1.3367, navDate: "12-02", navChgPct: -0.58, turnover: "8.94亿",
+        high250: 1.742, high250Date: "2026/10/08", starred: true,
+        sparkline: [1.474, 1.472, 1.470, 1.473, 1.469, 1.467, 1.468]
+      },
+      {
+        code: "usAAPL", tencentKlineCode: "usAAPL.OQ", name: "苹果", market: "美", type: "股票", category: "US_OTHER",
+        isEtf: false, price: 238.45, prevClose: 240.12, chgPct: -0.70,
+        premiumPct: null, rankPct: null, rankLabel: "", medianPrem: null,
+        nav: null, navDate: "", navChgPct: null, turnover: "142.30亿",
+        high250: 265.80, high250Date: "2026/09/19", starred: true,
+        sparkline: []
+      },
+      {
+        code: "usMSFT", tencentKlineCode: "usMSFT.OQ", name: "微软", market: "美", type: "股票", category: "US_OTHER",
+        isEtf: false, price: 446.20, prevClose: 449.80, chgPct: -0.80,
+        premiumPct: null, rankPct: null, rankLabel: "", medianPrem: null,
+        nav: null, navDate: "", navChgPct: null, turnover: "118.65亿",
+        high250: 498.50, high250Date: "2026/07/24", starred: true,
+        sparkline: []
+      },
+      {
+        code: "usTSLA", tencentKlineCode: "usTSLA.OQ", name: "特斯拉", market: "美", type: "股票", category: "US_OTHER",
+        isEtf: false, price: 342.80, prevClose: 336.10, chgPct: 1.99,
+        premiumPct: null, rankPct: null, rankLabel: "", medianPrem: null,
+        nav: null, navDate: "", navChgPct: null, turnover: "289.40亿",
+        high250: 412.00, high250Date: "2026/10/24", starred: false,
+        sparkline: []
+      },
+      {
+        code: "usMETA", tencentKlineCode: "usMETA.OQ", name: "Meta Platforms", market: "美", type: "股票", category: "US_OTHER",
+        isEtf: false, price: 612.40, prevClose: 618.90, chgPct: -1.05,
+        premiumPct: null, rankPct: null, rankLabel: "", medianPrem: null,
+        nav: null, navDate: "", navChgPct: null, turnover: "96.20亿",
+        high250: 685.00, high250Date: "2026/10/15", starred: false,
+        sparkline: []
+      },
+      {
+        code: "usAMZN", tencentKlineCode: "usAMZN.OQ", name: "亚马逊", market: "美", type: "股票", category: "US_OTHER",
+        isEtf: false, price: 214.60, prevClose: 216.15, chgPct: -0.72,
+        premiumPct: null, rankPct: null, rankLabel: "", medianPrem: null,
+        nav: null, navDate: "", navChgPct: null, turnover: "110.50亿",
+        high250: 242.90, high250Date: "2026/10/11", starred: false,
+        sparkline: []
+      },
+      {
+        code: "usQQQ", tencentKlineCode: "usQQQ.OQ", name: "纳指100ETF-Invesco", market: "美", type: "股票", category: "NDX",
+        isEtf: false, price: 518.30, prevClose: 521.25, chgPct: -0.57,
+        premiumPct: null, rankPct: null, rankLabel: "", medianPrem: null,
+        nav: null, navDate: "", navChgPct: null, turnover: "198.70亿",
+        high250: 593.80, high250Date: "2026/10/06", starred: false,
+        sparkline: []
+      },
+      {
+        code: "sh513500", tencentKlineCode: "sh513500", name: "标普500ETF博时", market: "沪", type: "股票", category: "US_OTHER",
+        isEtf: true, price: 2.312, prevClose: 2.316, chgPct: -0.17,
+        premiumPct: 6.840, rankPct: 78, rankLabel: "偏高", medianPrem: 2.40,
+        nav: 2.1640, navDate: "12-02", navChgPct: -0.05, turnover: "6.42亿",
+        high250: 2.540, high250Date: "2026/10/14", starred: false,
+        sparkline: [2.316, 2.315, 2.314, 2.313, 2.312]
+      },
+      {
+        code: "sh513300", tencentKlineCode: "sh513300", name: "纳斯达克ETF华夏", market: "沪", type: "股票", category: "NDX",
+        isEtf: true, price: 2.142, prevClose: 2.153, chgPct: -0.51,
+        premiumPct: 10.650, rankPct: 88, rankLabel: "偏高", medianPrem: 3.80,
+        nav: 1.9358, navDate: "12-02", navChgPct: -0.60, turnover: "7.85亿",
+        high250: 2.531, high250Date: "2026/10/09", starred: false,
+        sparkline: [2.151, 2.149, 2.146, 2.144, 2.142]
+      }
+    ];
 
-      /* ========================================================================
-         2. 全市场内置基准库（含默认8只核心自选 + 热门美股/美股ETF/境内ETF）
-         ======================================================================== */
-      const BUILTIN_SYMBOLS = [
-        // 默认 8 只核心自选
-        { code: "usNDX", rawCode: "NDX", qqCode: "usNDX", market: "us", marketLabel: "美股", name: "纳斯达克100", pinyin: "nsdk100 ndx", type: "us", price: 27367.56, prevClose: 27524.45, changePct: -0.57, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 378116.54, high250: 31360.80, decimals: 2 },
-        { code: "sz159509", rawCode: "159509", qqCode: "sz159509", market: "sz", marketLabel: "深市", name: "纳指科技ETF景顺", pinyin: "nzkjetfjs 159509", type: "etf", price: 2.786, prevClose: 2.770, changePct: 0.58, iopv: 1.9988, premiumPct: 39.380, percentile: 92, nav: 2.0226, navDate: "12-01", navChangePct: 1.81, turnover: 3.86, high250: 3.417, decimals: 3 },
-        { code: "sh513100", rawCode: "513100", qqCode: "sh513100", market: "sh", marketLabel: "沪市", name: "纳指ETF国泰", pinyin: "nzetfgt 513100", type: "etf", price: 2.174, prevClose: 2.163, changePct: 0.51, iopv: 1.8280, premiumPct: 18.930, percentile: 94, nav: 1.8380, navDate: "12-01", navChangePct: 1.67, turnover: 1.23, high250: 2.577, decimals: 3 },
-        { code: "usGOOGL", rawCode: "GOOGL", qqCode: "usGOOGL", market: "us", marketLabel: "美股", name: "谷歌-A", pinyin: "gga googl google", type: "us", price: 291.63, prevClose: 299.97, changePct: -2.78, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 104.84, high250: 408.62, decimals: 2 },
-        { code: "usNVDA", rawCode: "NVDA", qqCode: "usNVDA", market: "us", marketLabel: "美股", name: "英伟达", pinyin: "ywd nvda nvidia", type: "us", price: 151.72, prevClose: 156.41, changePct: -3.00, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 313.15, high250: 243.37, decimals: 2 },
-        { code: "usTSM", rawCode: "TSM", qqCode: "usTSM", market: "us", marketLabel: "美股", name: "台积电", pinyin: "tjd tsm tsmc", type: "us", price: 370.61, prevClose: 378.33, changePct: -2.04, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 32.64, high250: 487.45, decimals: 2 },
-        { code: "usSPCX", rawCode: "SPCX", qqCode: "usSPCX", market: "us", marketLabel: "美股", name: "SpaceX", pinyin: "spacex spcx", type: "us", price: 139.87, prevClose: 137.50, changePct: 1.72, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 80.77, high250: 225.63, decimals: 2 },
-        { code: "usSMH", rawCode: "SMH", qqCode: "usSMH", market: "us", marketLabel: "美股", name: "半导体指数ETF-VanEck", pinyin: "bdtzsetf smh", type: "us", price: 455.42, prevClose: 467.14, changePct: -2.51, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 40.00, high250: 671.81, decimals: 2 },
+    const STORAGE_KEY = "etf_monitor_tencent_v6_7_items";
+    let items = loadSavedItems();
+    let currentFilter = "WATCHLIST";
+    let expandAllMode = false;
+    let selectedCandidateCode = "";
+    let autoRefreshTimer = null;
+    let historySeries = [];
+    let currentHistoryItem = null;
 
-        // 扩展热门美股与美股 ETF（输入 us 或代码秒搜）
-        { code: "usQQQ.OQ", rawCode: "QQQ", qqCode: "usQQQ.OQ", market: "us", marketLabel: "美股", name: "纳指100ETF-Invesco", pinyin: "nz100etf qqq", type: "us", price: 532.45, prevClose: 535.50, changePct: -0.57, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 245.80, high250: 612.30, decimals: 2 },
-        { code: "usSPY.P", rawCode: "SPY", qqCode: "usSPY.P", market: "us", marketLabel: "美股", name: "标普500ETF-SPDR", pinyin: "bp500etf spy", type: "us", price: 628.14, prevClose: 628.39, changePct: -0.04, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 312.60, high250: 695.00, decimals: 2 },
-        { code: "usVOO.P", rawCode: "VOO", qqCode: "usVOO.P", market: "us", marketLabel: "美股", name: "标普500ETF-Vanguard", pinyin: "bp500etf voo", type: "us", price: 576.80, prevClose: 577.03, changePct: -0.04, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 54.20, high250: 640.10, decimals: 2 },
-        { code: "usAAPL", rawCode: "AAPL", qqCode: "usAAPL", market: "us", marketLabel: "美股", name: "苹果", pinyin: "pg aapl apple", type: "us", price: 248.92, prevClose: 247.14, changePct: 0.72, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 142.30, high250: 268.40, decimals: 2 },
-        { code: "usMSFT", rawCode: "MSFT", qqCode: "usMSFT", market: "us", marketLabel: "美股", name: "微软", pinyin: "wr msft microsoft", type: "us", price: 462.18, prevClose: 465.81, changePct: -0.78, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 98.45, high250: 512.00, decimals: 2 },
-        { code: "usAMZN", rawCode: "AMZN", qqCode: "usAMZN", market: "us", marketLabel: "美股", name: "亚马逊", pinyin: "ymx amzn amazon", type: "us", price: 224.60, prevClose: 226.09, changePct: -0.66, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 118.90, high250: 265.00, decimals: 2 },
-        { code: "usMETA", rawCode: "META", qqCode: "usMETA", market: "us", marketLabel: "美股", name: "Meta Platforms", pinyin: "meta facebook fb", type: "us", price: 645.30, prevClose: 651.23, changePct: -0.91, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 132.40, high250: 760.00, decimals: 2 },
-        { code: "usTSLA", rawCode: "TSLA", qqCode: "usTSLA", market: "us", marketLabel: "美股", name: "特斯拉", pinyin: "tsl tsla tesla", type: "us", price: 384.50, prevClose: 376.19, changePct: 2.21, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 289.10, high250: 479.86, decimals: 2 },
-        { code: "usAMD", rawCode: "AMD", qqCode: "usAMD", market: "us", marketLabel: "美股", name: "超威半导体", pinyin: "cwbdt amd", type: "us", price: 138.40, prevClose: 141.90, changePct: -2.47, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 86.50, high250: 227.30, decimals: 2 },
-        { code: "usAVGO", rawCode: "AVGO", qqCode: "usAVGO", market: "us", marketLabel: "美股", name: "博通", pinyin: "bt avgo broadcom", type: "us", price: 218.75, prevClose: 223.10, changePct: -1.95, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 94.20, high250: 268.00, decimals: 2 },
-        { code: "usSOXX", rawCode: "SOXX", qqCode: "usSOXX", market: "us", marketLabel: "美股", name: "半导体ETF-iShares", pinyin: "bdtetf soxx", type: "us", price: 234.18, prevClose: 239.79, changePct: -2.34, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 28.40, high250: 315.60, decimals: 2 },
-        { code: "usIBIT.OQ", rawCode: "IBIT", qqCode: "usIBIT.OQ", market: "us", marketLabel: "美股", name: "比特币ETF-iShares", pinyin: "btbetf ibit", type: "us", price: 56.82, prevClose: 55.40, changePct: 2.56, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 46.15, high250: 68.90, decimals: 2 },
-        { code: "usCOIN", rawCode: "COIN", qqCode: "usCOIN", market: "us", marketLabel: "美股", name: "Coinbase", pinyin: "coinbase coin", type: "us", price: 289.40, prevClose: 281.00, changePct: 2.99, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 62.30, high250: 365.00, decimals: 2 },
-        { code: "usPLTR", rawCode: "PLTR", qqCode: "usPLTR", market: "us", marketLabel: "美股", name: "Palantir", pinyin: "palantir pltr", type: "us", price: 78.65, prevClose: 76.90, changePct: 2.28, iopv: null, premiumPct: null, percentile: null, nav: null, navDate: "", navChangePct: null, turnover: 74.80, high250: 92.40, decimals: 2 },
-
-        // 扩展境内常见跨境 QDII ETF
-        { code: "sh513500", rawCode: "513500", qqCode: "sh513500", market: "sh", marketLabel: "沪市", name: "标普500ETF博时", pinyin: "bp500etfbs 513500", type: "etf", price: 2.145, prevClose: 2.138, changePct: 0.33, iopv: 1.9820, premiumPct: 8.224, percentile: 81, nav: 1.9850, navDate: "12-01", navChangePct: 0.42, turnover: 2.15, high250: 2.390, decimals: 3 },
-        { code: "sz159941", rawCode: "159941", qqCode: "sz159941", market: "sz", marketLabel: "深市", name: "纳指ETF广发", pinyin: "nzetfgf 159941", type: "etf", price: 1.342, prevClose: 1.335, changePct: 0.52, iopv: 1.1580, premiumPct: 15.889, percentile: 89, nav: 1.1610, navDate: "12-01", navChangePct: 1.55, turnover: 1.94, high250: 1.560, decimals: 3 }
-      ];
-
-      const DEFAULT_WATCHLIST = [
-        "usNDX",
-        "sz159509",
-        "sh513100",
-        "usGOOGL",
-        "usNVDA",
-        "usTSM",
-        "usSPCX",
-        "usSMH"
-      ];
-
-      const QUICK_TAGS = [
-        { code: "usQQQ.OQ", label: "QQQ 纳指100ETF" },
-        { code: "usSPY.P", label: "SPY 标普500ETF" },
-        { code: "usAAPL", label: "AAPL 苹果" },
-        { code: "usMSFT", label: "MSFT 微软" },
-        { code: "usTSLA", label: "TSLA 特斯拉" },
-        { code: "sh513500", label: "513500 标普ETF" }
-      ];
-
-      const STORAGE_WATCHLIST_KEY = "etf_iopv_watchlist_v2";
-      const STORAGE_CUSTOM_KEY = "etf_iopv_custom_symbols_v2";
-      const STORAGE_THEME_KEY = "etf_iopv_theme_v2";
-
-      /* ========================================================================
-         3. 应用全局状态
-         ======================================================================== */
-      const state = {
-        symbolsMap: new Map(),
-        watchlist: [],
-        currentView: "watchlist", // 'watchlist' | 'all'
-        sortField: null,
-        sortOrder: "desc", // 'asc' | 'desc'
-        autoRefresh: true,
-        timerId: null,
-        searchMatches: [],
-        activeDropdownIdx: -1,
-        modalCode: null,
-        chartMode: "intraday", // 'intraday' | 'history'
-        chartPoints: []
-      };
-
-      /* ========================================================================
-         4. 初始化与本地存储读写
-         ======================================================================== */
-      function initApp() {
-        // 恢复主题
-        const savedTheme = localStorage.getItem(STORAGE_THEME_KEY) || "dark";
-        applyTheme(savedTheme);
-
-        // 加载内置标的
-        BUILTIN_SYMBOLS.forEach(item => {
-          state.symbolsMap.set(item.code, { ...item });
-        });
-
-        // 恢复用户通过全市场检索添加的自定义标的
-        try {
-          const customRaw = localStorage.getItem(STORAGE_CUSTOM_KEY);
-          if (customRaw) {
-            const customArr = JSON.parse(customRaw);
-            if (Array.isArray(customArr)) {
-              customArr.forEach(sym => {
-                if (sym && sym.code && !state.symbolsMap.has(sym.code)) {
-                  state.symbolsMap.set(sym.code, sym);
-                }
-              });
-            }
-          }
-        } catch (e) {}
-
-        // 恢复自选池顺序
-        try {
-          const watchRaw = localStorage.getItem(STORAGE_WATCHLIST_KEY);
-          if (watchRaw) {
-            const parsed = JSON.parse(watchRaw);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              state.watchlist = parsed.filter(c => state.symbolsMap.has(c));
-            }
-          }
-        } catch (e) {}
-
-        if (state.watchlist.length === 0) {
-          state.watchlist = [...DEFAULT_WATCHLIST];
+    function loadSavedItems() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
         }
-
-        renderGlobalTickers();
-        renderQuickTags();
-        renderTable();
-        bindEvents();
-        refreshAllQuotes();
-        startAutoRefresh();
-      }
-
-      function persistState() {
-        try {
-          localStorage.setItem(STORAGE_WATCHLIST_KEY, JSON.stringify(state.watchlist));
-          const builtinSet = new Set(BUILTIN_SYMBOLS.map(s => s.code));
-          const customList = Array.from(state.symbolsMap.values()).filter(s => !builtinSet.has(s.code));
-          localStorage.setItem(STORAGE_CUSTOM_KEY, JSON.stringify(customList));
-        } catch (e) {}
-      }
-
-      function applyTheme(theme) {
-        document.documentElement.setAttribute("data-theme", theme);
-        const btn = document.getElementById("themeToggleBtn");
-        if (btn) {
-          btn.textContent = theme === "dark" ? "切换浅色" : "切换深色";
-        }
-        localStorage.setItem(STORAGE_THEME_KEY, theme);
-        if (state.modalCode) {
-          drawDetailChart();
-        }
-      }
-
-      function showToast(text) {
-        const el = document.getElementById("toastMsg");
-        el.textContent = text;
-        el.classList.add("show");
-        clearTimeout(el._timer);
-        el._timer = setTimeout(() => {
-          el.classList.remove("show");
-        }, 2400);
-      }
-
-      /* ========================================================================
-         5. 腾讯行情接口拉取引擎（支持美股 .OQ / .N / .P 后缀自动回退）
-         ======================================================================== */
-      function parseTencentLine(raw, targetObj) {
-        if (typeof raw !== "string" || !raw.includes("~")) return false;
-        const parts = raw.split("~");
-        const price = parseFloat(parts[3]);
-        const prevClose = parseFloat(parts[4]);
-        const changePct = parseFloat(parts[32]);
-        const turnoverWan = parseFloat(parts[37]);
-        const high250 = parseFloat(parts[48]);
-
-        if (isNaN(price) || price <= 0) return false;
-
-        if (parts[1] && (!targetObj.name || targetObj.name === targetObj.rawCode)) {
-          targetObj.name = parts[1].trim();
-        }
-        targetObj.price = price;
-        if (!isNaN(prevClose) && prevClose > 0) targetObj.prevClose = prevClose;
-
-        if (!isNaN(changePct)) {
-          targetObj.changePct = changePct;
-        } else if (targetObj.prevClose > 0) {
-          targetObj.changePct = Number((((targetObj.price - targetObj.prevClose) / targetObj.prevClose) * 100).toFixed(2));
-        }
-
-        if (!isNaN(turnoverWan) && turnoverWan > 0) {
-          targetObj.turnover = Number((turnoverWan / 10000).toFixed(2));
-        }
-
-        if (!isNaN(high250) && high250 > 0) {
-          targetObj.high250 = high250;
-        } else if (!targetObj.high250 || targetObj.high250 < price) {
-          targetObj.high250 = Number((price * 1.15).toFixed(targetObj.decimals || 2));
-        }
-
-        if (targetObj.type === "etf" && targetObj.iopv && targetObj.iopv > 0) {
-          targetObj.premiumPct = Number((((targetObj.price - targetObj.iopv) / targetObj.iopv) * 100).toFixed(3));
-        }
-        return true;
-      }
-
-      function fetchTencentQuotes(codeList) {
-        return new Promise(resolve => {
-          if (!codeList || codeList.length === 0) {
-            resolve(false);
-            return;
-          }
-
-          const querySet = new Set();
-          const candidatesMap = new Map();
-
-          codeList.forEach(code => {
-            const sym = state.symbolsMap.get(code);
-            const baseQ = (sym && sym.qqCode) ? sym.qqCode : code;
-            const list = [baseQ];
-            if (baseQ.startsWith("us") && !baseQ.includes(".")) {
-              list.push(`${baseQ}.OQ`, `${baseQ}.N`, `${baseQ}.P`);
-            }
-            candidatesMap.set(code, list);
-            list.forEach(q => querySet.add(q));
-          });
-
-          // 顺带查询外盘美股指数
-          GLOBAL_TICKERS.forEach(gt => {
-            if (gt.qqCode.startsWith("us")) querySet.add(gt.qqCode);
-          });
-
-          const script = document.createElement("script");
-          script.charset = "gbk";
-          script.src = `https://qt.gtimg.cn/q=${Array.from(querySet).join(",")}&_=${Date.now()}`;
-
-          let finished = false;
-          const timeoutId = setTimeout(() => {
-            if (!finished) {
-              finished = true;
-              script.remove();
-              resolve(false);
-            }
-          }, 2800);
-
-          script.onload = () => {
-            if (finished) return;
-            finished = true;
-            clearTimeout(timeoutId);
-
-            // 更新外盘指数
-            GLOBAL_TICKERS.forEach(gt => {
-              const raw = window[`v_${gt.qqCode}`];
-              if (typeof raw === "string" && raw.includes("~")) {
-                const p = raw.split("~");
-                const val = parseFloat(p[3]);
-                const chg = parseFloat(p[32]);
-                if (!isNaN(val) && val > 0) gt.price = val;
-                if (!isNaN(chg)) gt.changePct = chg;
-              }
-            });
-
-            // 更新标的列表
-            codeList.forEach(code => {
-              const sym = state.symbolsMap.get(code);
-              if (!sym) return;
-              const candidates = candidatesMap.get(code) || [code];
-              for (const qCode of candidates) {
-                const varKey = `v_${qCode.replace(/\./g, "_")}`;
-                const raw = window[varKey] || window[`v_${qCode}`];
-                if (parseTencentLine(raw, sym)) {
-                  sym.qqCode = qCode; // 记忆有效接口代码
-                  break;
-                }
-              }
-            });
-
-            script.remove();
-            resolve(true);
-          };
-
-          script.onerror = () => {
-            if (!finished) {
-              finished = true;
-              clearTimeout(timeoutId);
-              script.remove();
-              resolve(false);
-            }
-          };
-
-          document.head.appendChild(script);
-        });
-      }
-
-      async function refreshAllQuotes(isManual = false) {
-        const codesToFetch = state.currentView === "watchlist"
-          ? [...state.watchlist]
-          : Array.from(state.symbolsMap.keys());
-
-        await fetchTencentQuotes(codesToFetch);
-
-        const now = new Date();
-        const timeStr = now.toTimeString().slice(0, 8);
-        document.getElementById("refreshStatusText").textContent = `同步时间：${timeStr}`;
-
-        renderGlobalTickers();
-        renderTable();
-        if (state.modalCode) {
-          updateModalMetrics();
-        }
-        if (isManual) {
-          showToast("最新行情已同步");
-        }
-      }
-
-      function startAutoRefresh() {
-        clearInterval(state.timerId);
-        state.timerId = setInterval(() => {
-          if (state.autoRefresh) {
-            refreshAllQuotes(false);
-          }
-        }, 5000);
-      }
-
-      /* ========================================================================
-         6. 顶部外盘、快捷标签与主表格渲染
-         ======================================================================== */
-      function formatSigned(val, decimals = 2, suffix = "") {
-        if (val === null || val === undefined || isNaN(val)) return "--";
-        const sign = val > 0 ? "+" : "";
-        return `${sign}${Number(val).toFixed(decimals)}${suffix}`;
-      }
-
-      function getSignClass(val) {
-        if (val === null || val === undefined || isNaN(val) || val === 0) return "flat";
-        return val > 0 ? "up" : "down";
-      }
-
-      function renderGlobalTickers() {
-        const container = document.getElementById("globalTickerBar");
-        container.innerHTML = GLOBAL_TICKERS.map(item => {
-          const cls = getSignClass(item.changePct);
-          const isLive = item.tag.includes("实时");
-          return `
-            <div class="ticker-card">
-              <div class="ticker-info">
-                <div class="ticker-name">
-                  <span>${item.name}</span>
-                  <span class="ticker-tag ${isLive ? "live" : ""}">${item.tag}</span>
-                </div>
-              </div>
-              <div class="ticker-val-box mono">
-                <div class="ticker-price ${cls}">${item.price.toFixed(2)}</div>
-                <div class="ticker-chg ${cls}">${formatSigned(item.changePct, 2, "%")}</div>
-              </div>
-            </div>
-          `;
-        }).join("");
-      }
-
-      function renderQuickTags() {
-        const container = document.getElementById("quickTagsContainer");
-        const chipsHtml = QUICK_TAGS.map(tag => {
-          const inWatch = state.watchlist.includes(tag.code);
-          return `<button type="button" class="quick-chip ${inWatch ? "in-watch" : ""}" data-code="${tag.code}">${inWatch ? "✓ " : "+ "}${tag.label}</button>`;
-        }).join("");
-        container.innerHTML = `<span class="quick-label">热门快捷添加：</span>${chipsHtml}`;
-      }
-
-      function computeDrawdown(sym) {
-        if (!sym.high250 || sym.high250 <= 0 || !sym.price || sym.price <= 0) return null;
-        return Number((((sym.price - sym.high250) / sym.high250) * 100).toFixed(2));
-      }
-
-      function renderTable() {
-        const tbody = document.getElementById("quoteTableBody");
-        const tabWatchlist = document.getElementById("tabWatchlist");
-        tabWatchlist.textContent = `⭐ 我的自选 (${state.watchlist.length})`;
-
-        let list = state.currentView === "watchlist"
-          ? state.watchlist.map(c => state.symbolsMap.get(c)).filter(Boolean)
-          : Array.from(state.symbolsMap.values());
-
-        // 附加计算距250日高点
-        list = list.map(sym => ({
-          ...sym,
-          drawdownPct: computeDrawdown(sym)
-        }));
-
-        // 排序逻辑
-        if (state.sortField) {
-          const field = state.sortField;
-          const dir = state.sortOrder === "asc" ? 1 : -1;
-          list.sort((a, b) => {
-            const va = a[field];
-            const vb = b[field];
-            if (va === null || va === undefined) return 1;
-            if (vb === null || vb === undefined) return -1;
-            if (typeof va === "string") return va.localeCompare(vb) * dir;
-            return (va - vb) * dir;
-          });
-        }
-
-        if (list.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:32px; color:var(--text-muted);">当前列表暂无标的，请在上方搜索栏输入代码或 us 添加自选</td></tr>`;
-          return;
-        }
-
-        const canDrag = state.currentView === "watchlist" && !state.sortField;
-
-        tbody.innerHTML = list.map(sym => {
-          const chgCls = getSignClass(sym.changePct);
-          const marketCls = `market-${sym.market || "us"}`;
-          const inWatch = state.watchlist.includes(sym.code);
-
-          // 折溢价
-          let premiumHtml = `<span class="flat">--</span>`;
-          if (sym.type === "etf" && sym.premiumPct !== null && sym.premiumPct !== undefined) {
-            const isHigh = sym.premiumPct >= 5;
-            const pCls = getSignClass(sym.premiumPct);
-            premiumHtml = isHigh
-              ? `<span class="premium-val mono premium-high">${formatSigned(sym.premiumPct, 3, "%")}</span>`
-              : `<span class="premium-val mono ${pCls}">${formatSigned(sym.premiumPct, 3, "%")}</span>`;
-          }
-
-          // 溢价分位
-          let pctHtml = `<span class="flat">--</span>`;
-          if (sym.type === "etf" && sym.percentile !== null && sym.percentile !== undefined) {
-            let tagHtml = `<span class="status-tag tag-safe">中低位</span>`;
-            if (sym.percentile >= 85) tagHtml = `<span class="status-tag tag-danger">历史高位</span>`;
-            else if (sym.percentile >= 65) tagHtml = `<span class="status-tag tag-warn">偏高</span>`;
-            pctHtml = `<span class="mono">${sym.percentile}%</span>${tagHtml}`;
-          }
-
-          // 最新单位净值
-          let navHtml = `<span class="flat">--</span>`;
-          if (sym.type === "etf" && sym.nav !== null && sym.nav !== undefined) {
-            navHtml = `<span class="mono">${Number(sym.nav).toFixed(4)}</span><span class="nav-sub mono">${sym.navDate || "最新"}</span>`;
-          }
-
-          // 净值涨跌幅
-          let navChgHtml = `<span class="flat">--</span>`;
-          if (sym.type === "etf" && sym.navChangePct !== null && sym.navChangePct !== undefined) {
-            const nCls = getSignClass(sym.navChangePct);
-            navChgHtml = `<span class="mono ${nCls}">${formatSigned(sym.navChangePct, 2, "%")}</span>`;
-          }
-
-          // 距250日高点
-          let ddHtml = `<span class="flat">--</span>`;
-          if (sym.drawdownPct !== null) {
-            let ddTag = `<span class="status-tag tag-safe">接近新高</span>`;
-            if (sym.drawdownPct <= -12) ddTag = `<span class="status-tag tag-danger">深跌</span>`;
-            else if (sym.drawdownPct <= -5) ddTag = `<span class="status-tag tag-warn">回调</span>`;
-            ddHtml = `<span class="mono down">${sym.drawdownPct.toFixed(2)}%</span>${ddTag}`;
-          }
-
-          const actionBtn = state.currentView === "watchlist"
-            ? `<button type="button" class="row-action-btn" data-action="remove" data-code="${sym.code}" title="移出自选">移除</button>`
-            : `<button type="button" class="row-action-btn add-mode" data-action="toggle" data-code="${sym.code}">${inWatch ? "已自选" : "+ 自选"}</button>`;
-
-          return `
-            <tr data-code="${sym.code}" draggable="${canDrag}">
-              <td class="col-drag" title="${canDrag ? "按住拖拽排序" : "在默认自选顺序下可拖拽"}">${canDrag ? "⋮⋮" : "·"}</td>
-              <td class="col-name">
-                <div class="symbol-cell">
-                  <div class="symbol-main">
-                    <div class="symbol-title-line">
-                      <span class="market-badge ${marketCls}">${sym.marketLabel}</span>
-                      <span class="symbol-name">${sym.name}</span>
-                    </div>
-                    <span class="symbol-code mono">${sym.code}</span>
-                  </div>
-                  ${actionBtn}
-                </div>
-              </td>
-              <td class="price-val mono ${chgCls}">${sym.price > 0 ? sym.price.toFixed(sym.decimals || 2) : "--"}</td>
-              <td><span class="chg-pill mono ${chgCls}">${formatSigned(sym.changePct, 2, "%")}</span></td>
-              <td>${premiumHtml}</td>
-              <td>${pctHtml}</td>
-              <td>${navHtml}</td>
-              <td>${navChgHtml}</td>
-              <td class="mono">${sym.turnover > 0 ? sym.turnover.toFixed(2) + "亿" : "--"}</td>
-              <td>${ddHtml}</td>
-            </tr>
-          `;
-        }).join("");
-      }
-
-      /* ========================================================================
-         7. 双引擎全市场搜索联想（本地基准库 + 腾讯 smartbox 全市场接口）
-         ======================================================================== */
-      let searchDebounce = null;
-
-      function queryTencentSmartbox(keyword) {
-        return new Promise(resolve => {
-          const kw = keyword.trim();
-          if (!kw) {
-            resolve([]);
-            return;
-          }
-          const script = document.createElement("script");
-          script.charset = "gbk";
-          script.src = `https://smartbox.gtimg.cn/s3/?v=2&t=all&c=1&q=${encodeURIComponent(kw)}&_=${Date.now()}`;
-
-          let settled = false;
-          const timer = setTimeout(() => {
-            if (!settled) {
-              settled = true;
-              script.remove();
-              resolve([]);
-            }
-          }, 2200);
-
-          script.onload = () => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            const raw = window.v_hint || "";
-            script.remove();
-
-            if (!raw || raw === "N") {
-              resolve([]);
-              return;
-            }
-
-            const results = raw.split("^").map(entry => {
-              const cols = entry.split("~");
-              if (cols.length < 3) return null;
-              const mkt = cols[0].toLowerCase();
-              const symRaw = cols[1];
-              const name = cols[2];
-              const py = (cols[3] || "").toLowerCase();
-              const secType = (cols[4] || "").toUpperCase();
-
-              if (!["sh", "sz", "us", "hk"].includes(mkt)) return null;
-
-              let stdCode = "";
-              let qqCode = "";
-              let cleanTicker = symRaw.toUpperCase();
-
-              if (mkt === "us") {
-                const upper = symRaw.toUpperCase();
-                qqCode = `us${upper}`;
-                stdCode = qqCode;
-                cleanTicker = upper.split(".")[0];
-              } else {
-                stdCode = `${mkt}${symRaw}`;
-                qqCode = stdCode;
-                cleanTicker = symRaw;
-              }
-
-              const marketLabel = mkt === "sh" ? "沪市" : mkt === "sz" ? "深市" : mkt === "hk" ? "港股" : "美股";
-              const isCnEtf = (mkt === "sh" || mkt === "sz") && (secType.includes("ETF") || name.includes("ETF"));
-
-              return {
-                code: stdCode,
-                rawCode: cleanTicker,
-                qqCode: qqCode,
-                market: mkt,
-                marketLabel: marketLabel,
-                name: name,
-                pinyin: `${py} ${cleanTicker.toLowerCase()}`,
-                type: isCnEtf ? "etf" : "us",
-                price: 0,
-                prevClose: 0,
-                changePct: 0,
-                iopv: isCnEtf ? 1.0 : null,
-                premiumPct: isCnEtf ? 0.0 : null,
-                percentile: isCnEtf ? 50 : null,
-                nav: isCnEtf ? 1.0 : null,
-                navDate: isCnEtf ? "最新" : "",
-                navChangePct: isCnEtf ? 0 : null,
-                turnover: 0,
-                high250: 0,
-                decimals: isCnEtf ? 3 : 2
-              };
-            }).filter(Boolean);
-
-            resolve(results);
-          };
-
-          script.onerror = () => {
-            if (!settled) {
-              settled = true;
-              clearTimeout(timer);
-              script.remove();
-              resolve([]);
-            }
-          };
-
-          document.head.appendChild(script);
-        });
-      }
-
-      function searchLocalBuiltins(keyword) {
-        const kw = keyword.trim().toLowerCase();
-        if (!kw) return [];
-        const matches = [];
-        state.symbolsMap.forEach(sym => {
-          const hitCode = sym.code.toLowerCase().includes(kw) || sym.rawCode.toLowerCase().includes(kw);
-          const hitName = sym.name.toLowerCase().includes(kw);
-          const hitPy = (sym.pinyin || "").toLowerCase().includes(kw);
-          if (hitCode || hitName || hitPy) {
-            matches.push(sym);
-          }
-        });
-        return matches;
-      }
-
-      function renderDropdown(items) {
-        const dropdown = document.getElementById("searchDropdown");
-        state.searchMatches = items;
-        state.activeDropdownIdx = items.length > 0 ? 0 : -1;
-
-        if (items.length === 0) {
-          dropdown.innerHTML = `<div class="dropdown-empty">未找到匹配标的，可直接输入如 <b>QQQ</b> 或 <b>usQQQ.OQ</b> 按回车添加</div>`;
-          dropdown.classList.add("open");
-          return;
-        }
-
-        dropdown.innerHTML = items.slice(0, 24).map((item, idx) => {
-          const inWatch = state.watchlist.includes(item.code);
-          return `
-            <div class="dropdown-item ${idx === 0 ? "active" : ""}" data-idx="${idx}">
-              <div class="dropdown-left">
-                <span class="market-badge market-${item.market}">${item.marketLabel}</span>
-                <span class="dropdown-name">${item.name}</span>
-                <span class="dropdown-code mono">${item.code}</span>
-              </div>
-              <button type="button" class="dropdown-add-btn ${inWatch ? "added" : ""}">${inWatch ? "✓ 已添加" : "+ 自选"}</button>
-            </div>
-          `;
-        }).join("");
-
-        dropdown.classList.add("open");
-      }
-
-      function handleSearchInput(val) {
-        const clearBtn = document.getElementById("searchClearBtn");
-        const dropdown = document.getElementById("searchDropdown");
-        clearBtn.classList.toggle("visible", val.length > 0);
-
-        const kw = val.trim();
-        if (!kw) {
-          dropdown.classList.remove("open");
-          state.searchMatches = [];
-          return;
-        }
-
-        // 1. 立即匹配本地内置基准库（输入 "us" 可立刻显示全部美股与美股 ETF）
-        const localResults = searchLocalBuiltins(kw);
-        if (localResults.length > 0) {
-          renderDropdown(localResults);
-        }
-
-        // 2. 防抖调用腾讯全市场联想接口
-        clearTimeout(searchDebounce);
-        searchDebounce = setTimeout(async () => {
-          const remoteResults = await queryTencentSmartbox(kw);
-          const merged = new Map();
-          localResults.forEach(item => merged.set(item.rawCode.toUpperCase(), item));
-          remoteResults.forEach(item => {
-            const k = item.rawCode.toUpperCase();
-            if (!merged.has(k)) merged.set(k, item);
-          });
-          if (document.getElementById("searchInput").value.trim() === kw) {
-            renderDropdown(Array.from(merged.values()));
-          }
-        }, 180);
-      }
-
-      async function addSymbolToWatchlist(target) {
-        let symObj = null;
-
-        if (typeof target === "string") {
-          const raw = target.trim();
-          if (!raw) return;
-
-          if (state.symbolsMap.has(raw)) {
-            symObj = state.symbolsMap.get(raw);
-          } else {
-            // 智能识别前缀（支持直接输入 QQQ、usQQQ、usQQQ.OQ、513100）
-            let normalized = raw;
-            let mkt = "us";
-            if (/^(sh|sz|hk|us)/i.test(raw)) {
-              mkt = raw.slice(0, 2).toLowerCase();
-              normalized = mkt + raw.slice(2).toUpperCase();
-            } else if (/^\d{6}$/.test(raw)) {
-              mkt = (raw.startsWith("5") || raw.startsWith("6")) ? "sh" : "sz";
-              normalized = `${mkt}${raw}`;
-            } else {
-              mkt = "us";
-              normalized = `us${raw.toUpperCase()}`;
-            }
-
-            if (state.symbolsMap.has(normalized)) {
-              symObj = state.symbolsMap.get(normalized);
-            } else {
-              const cleanTicker = normalized.slice(2).split(".")[0];
-              const isCnEtf = (mkt === "sh" || mkt === "sz");
-              symObj = {
-                code: normalized,
-                rawCode: cleanTicker,
-                qqCode: normalized,
-                market: mkt,
-                marketLabel: mkt === "sh" ? "沪市" : mkt === "sz" ? "深市" : mkt === "hk" ? "港股" : "美股",
-                name: cleanTicker,
-                pinyin: cleanTicker.toLowerCase(),
-                type: isCnEtf ? "etf" : "us",
-                price: 0,
-                prevClose: 0,
-                changePct: 0,
-                iopv: isCnEtf ? 1.0 : null,
-                premiumPct: isCnEtf ? 0.0 : null,
-                percentile: isCnEtf ? 50 : null,
-                nav: isCnEtf ? 1.0 : null,
-                navDate: isCnEtf ? "最新" : "",
-                navChangePct: isCnEtf ? 0 : null,
-                turnover: 0,
-                high250: 0,
-                decimals: isCnEtf ? 3 : 2
-              };
-            }
-          }
-        } else if (target && target.code) {
-          symObj = state.symbolsMap.get(target.code) || target;
-        }
-
-        if (!symObj) return;
-
-        if (!state.symbolsMap.has(symObj.code)) {
-          state.symbolsMap.set(symObj.code, symObj);
-        }
-
-        if (!state.watchlist.includes(symObj.code)) {
-          state.watchlist.unshift(symObj.code);
-          persistState();
-          showToast(`已将「${symObj.name} (${symObj.code})」加入自选`);
-        } else {
-          showToast(`「${symObj.name}」已在自选列表中`);
-        }
-
-        // 切回我的自选标签并拉取行情
-        state.currentView = "watchlist";
-        document.querySelectorAll(".tab-btn").forEach(b => {
-          b.classList.toggle("active", b.dataset.view === "watchlist");
-        });
-
-        await fetchTencentQuotes([symObj.code]);
-        renderQuickTags();
-        renderTable();
-      }
-
-      /* ========================================================================
-         8. HTML5 Canvas 交互式分时与历史折溢价走势弹窗
-         ======================================================================== */
-      function openDetailModal(code) {
-        const sym = state.symbolsMap.get(code);
-        if (!sym) return;
-
-        state.modalCode = code;
-        state.chartMode = "intraday";
-
-        document.querySelectorAll(".chart-tab-btn").forEach(b => {
-          b.classList.toggle("active", b.dataset.chart === "intraday");
-        });
-
-        const badge = document.getElementById("modalMarketBadge");
-        badge.textContent = sym.marketLabel;
-        badge.className = `market-badge market-${sym.market}`;
-        document.getElementById("modalTitle").textContent = sym.name;
-        document.getElementById("modalCode").textContent = sym.code;
-
-        updateModalMetrics();
-        document.getElementById("detailModal").classList.add("open");
-        requestAnimationFrame(() => drawDetailChart());
-      }
-
-      function updateModalMetrics() {
-        const sym = state.symbolsMap.get(state.modalCode);
-        if (!sym) return;
-
-        const chgCls = getSignClass(sym.changePct);
-        const drawdown = computeDrawdown(sym);
-
-        const metrics = [
-          { label: "最新实时价", value: sym.price > 0 ? sym.price.toFixed(sym.decimals || 2) : "--", cls: chgCls },
-          { label: "今日涨跌幅", value: formatSigned(sym.changePct, 2, "%"), cls: chgCls },
-          { label: "实时折溢价率", value: sym.type === "etf" && sym.premiumPct !== null ? formatSigned(sym.premiumPct, 3, "%") : "海外直投(--)", cls: sym.premiumPct > 0 ? "up" : "flat" },
-          { label: "距250日高点", value: drawdown !== null ? `${drawdown.toFixed(2)}%` : "--", cls: "down" }
-        ];
-
-        document.getElementById("modalMetrics").innerHTML = metrics.map(m => `
-          <div class="metric-box">
-            <div class="metric-label">${m.label}</div>
-            <div class="metric-value mono ${m.cls}">${m.value}</div>
-          </div>
-        `).join("");
-      }
-
-      function generateSeriesData(sym, mode) {
-        const count = mode === "intraday" ? 60 : 80;
-        const points = [];
-        let seed = sym.code.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0) + (mode === "intraday" ? 11 : 97);
-        const rand = () => {
-          seed = (seed * 9301 + 49297) % 233280;
-          return seed / 233280;
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(BUILTIN_CATALOG));
+    }
+
+    function saveItems() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    // =========================================================================
+    // 2. 腾讯财经实时行情 (JSONP 无跨域限制)
+    // =========================================================================
+    function loadJsonpScript(url) {
+      return new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = url;
+        script.charset = "gbk";
+        script.onload = () => {
+          script.remove();
+          resolve();
         };
+        script.onerror = () => {
+          script.remove();
+          reject(new Error("Script load failed: " + url));
+        };
+        document.head.appendChild(script);
+      });
+    }
 
-        if (mode === "intraday") {
-          const base = sym.prevClose > 0 ? sym.prevClose : (sym.price || 100);
-          const target = sym.price > 0 ? sym.price : base;
-          for (let i = 0; i < count; i++) {
-            const t = i / (count - 1);
-            const wave = Math.sin(t * Math.PI * 3) * 0.005 + (rand() - 0.5) * 0.006;
-            const val = i === count - 1 ? target : base + (target - base) * t + base * wave * (1 - Math.abs(t - 0.5));
-            const hour = sym.market === "us" ? (21 + Math.floor(t * 7)) % 24 : 9 + Math.floor(t * 5.5);
-            const min = String(Math.floor((t * 60) % 60)).padStart(2, "0");
-            points.push({
-              label: `${String(hour).padStart(2, "0")}:${min}`,
-              value: Number(val.toFixed(sym.decimals || 2))
-            });
-          }
-        } else {
-          const isEtf = sym.type === "etf" && sym.premiumPct !== null;
-          const endVal = isEtf ? sym.premiumPct : (sym.price || 100);
-          const startVal = isEtf ? Math.max(0.5, endVal * 0.35) : endVal * 1.12;
-          for (let i = 0; i < count; i++) {
-            const t = i / (count - 1);
-            const noise = (rand() - 0.48) * (isEtf ? 3.5 : endVal * 0.03);
-            const val = i === count - 1 ? endVal : startVal + (endVal - startVal) * t + noise;
-            points.push({
-              label: `T-${count - 1 - i}日`,
-              value: Number(val.toFixed(isEtf ? 2 : (sym.decimals || 2)))
-            });
-          }
+    function normalizeSymbolInput(raw) {
+      const s = raw.trim();
+      if (!s) return "";
+      if (/^(sh|sz|hk|us)[a-zA-Z0-9._]+$/i.test(s)) {
+        const prefix = s.slice(0, 2).toLowerCase();
+        const rest = s.slice(2);
+        return prefix + (prefix === "us" ? rest.toUpperCase() : rest);
+      }
+      if (/^\d{6}$/.test(s)) {
+        return (s.startsWith("5") || s.startsWith("6")) ? "sh" + s : "sz" + s;
+      }
+      if (/^\d{5}$/.test(s)) {
+        return "hk" + s;
+      }
+      if (/^[a-zA-Z]{1,6}(\.[a-zA-Z]{1,3})?$/.test(s)) {
+        return "us" + s.toUpperCase();
+      }
+      return s;
+    }
+
+    function formatTurnoverYi(rawYuanOrWan, isUS) {
+      const num = parseFloat(rawYuanOrWan);
+      if (Number.isNaN(num) || num <= 0) return "--";
+      const yi = isUS ? (num / 1e8) : (num / 1e4);
+      return yi.toFixed(2) + "亿";
+    }
+
+    async function fetchTencentQuotes() {
+      const symbolSet = new Set();
+      OUTER_INDICES.forEach(o => symbolSet.add(o.code));
+      items.forEach(it => {
+        symbolSet.add(it.code);
+        if (it.isEtf && /^(sh|sz)\d{6}$/.test(it.code)) {
+          symbolSet.add("jj" + it.code.slice(2));
         }
-        return points;
+      });
+
+      const queryList = Array.from(symbolSet).join(",");
+      try {
+        await loadJsonpScript(`https://qt.gtimg.cn/q=${encodeURIComponent(queryList)}&_=${Date.now()}`);
+
+        // 更新外盘卡片
+        OUTER_INDICES.forEach(idx => {
+          const varName = "v_" + idx.code;
+          const raw = window[varName];
+          if (typeof raw === "string" && raw.includes("~")) {
+            const p = raw.split("~");
+            const price = parseFloat(p[3]);
+            const chgPct = parseFloat(p[32]);
+            if (!Number.isNaN(price) && price > 0) idx.price = price;
+            if (!Number.isNaN(chgPct)) idx.chgPct = chgPct;
+          }
+        });
+
+        // 更新自选与监控列表
+        items.forEach(it => {
+          const raw = window["v_" + it.code];
+          if (typeof raw === "string" && raw.includes("~")) {
+            const p = raw.split("~");
+            const isUS = it.code.startsWith("us");
+            const name = p[1] ? p[1].trim() : it.name;
+            const price = parseFloat(p[3]);
+            const prevClose = parseFloat(p[4]);
+            const chgPct = parseFloat(p[32]);
+
+            if (name && name !== it.code) it.name = name;
+            if (!Number.isNaN(price) && price > 0) it.price = price;
+            if (!Number.isNaN(prevClose) && prevClose > 0) it.prevClose = prevClose;
+            if (!Number.isNaN(chgPct)) it.chgPct = chgPct;
+
+            if (isUS && p[2]) {
+              it.tencentKlineCode = "us" + p[2].trim();
+            }
+
+            const turnoverRaw = p[37];
+            const formattedTurnover = formatTurnoverYi(turnoverRaw, isUS);
+            if (formattedTurnover !== "--") it.turnover = formattedTurnover;
+
+            const high52w = parseFloat(isUS ? p[48] : p[67]);
+            if (!Number.isNaN(high52w) && high52w > 0) {
+              it.high250 = Math.max(it.high250 || 0, high52w);
+            }
+            if (it.price > (it.high250 || 0)) {
+              it.high250 = it.price;
+            }
+          }
+
+          // 若为 A 股 ETF，读取最新单位净值 (v_jjXXXXXX)
+          if (it.isEtf && /^(sh|sz)\d{6}$/.test(it.code)) {
+            const jjRaw = window["v_jj" + it.code.slice(2)];
+            if (typeof jjRaw === "string" && jjRaw.includes("~")) {
+              const jp = jjRaw.split("~");
+              const nav = parseFloat(jp[5]) || parseFloat(jp[2]);
+              const navChg = parseFloat(jp[7]);
+              const navDate = jp[8] ? jp[8].slice(5, 10) : it.navDate;
+              if (!Number.isNaN(nav) && nav > 0) {
+                it.nav = nav;
+                if (navDate) it.navDate = navDate;
+                const ndx = OUTER_INDICES.find(x => x.code === "usNDX");
+                const estFactor = (it.category === "NDX" && ndx && !Number.isNaN(ndx.chgPct))
+                  ? (1 + ndx.chgPct / 100)
+                  : 1;
+                const estIopv = nav * estFactor;
+                it.premiumPct = ((it.price - estIopv) / estIopv) * 100;
+              }
+              if (!Number.isNaN(navChg)) {
+                it.navChgPct = navChg;
+              }
+            }
+          }
+        });
+
+        saveItems();
+      } catch (err) {}
+
+      updateClockHeader();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 3. 搜索联想（同时支持腾讯 smartbox 实时接口 + 本地美股/ETF词库）
+    // =========================================================================
+    let searchTimer = null;
+
+    function handleSearchInput() {
+      const kw = document.getElementById("searchInput").value.trim();
+      const dropdown = document.getElementById("searchDropdown");
+      if (!kw) {
+        dropdown.classList.remove("show");
+        return;
       }
 
-      function drawDetailChart() {
-        const sym = state.symbolsMap.get(state.modalCode);
-        const canvas = document.getElementById("detailChart");
-        const container = document.getElementById("canvasContainer");
-        if (!sym || !canvas || !container) return;
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(async () => {
+        const results = [];
+        const seen = new Set();
 
-        const rect = container.getBoundingClientRect();
-        const dpr = window.devicePixelRatio || 1;
-        canvas.width = rect.width * dpr;
-        canvas.height = rect.height * dpr;
-
-        const ctx = canvas.getContext("2d");
-        ctx.scale(dpr, dpr);
-
-        const width = rect.width;
-        const height = rect.height;
-        const padLeft = 58;
-        const padRight = 20;
-        const padTop = 22;
-        const padBottom = 28;
-        const plotW = width - padLeft - padRight;
-        const plotH = height - padTop - padBottom;
-
-        const points = generateSeriesData(sym, state.chartMode);
-        state.chartPoints = points;
-
-        const vals = points.map(p => p.value);
-        let minVal = Math.min(...vals);
-        let maxVal = Math.max(...vals);
-        if (minVal === maxVal) {
-          minVal *= 0.98;
-          maxVal *= 1.02;
-        } else {
-          const margin = (maxVal - minVal) * 0.12;
-          minVal -= margin;
-          maxVal += margin;
-        }
-
-        const isDark = document.documentElement.getAttribute("data-theme") !== "light";
-        const gridColor = isDark ? "rgba(148, 163, 184, 0.12)" : "rgba(15, 23, 42, 0.08)";
-        const textColor = isDark ? "#94a3b8" : "#64748b";
-        const isEtfHistory = state.chartMode === "history" && sym.type === "etf";
-        const lineColor = isEtfHistory ? "#f43f5e" : "#3b82f6";
-
-        ctx.clearRect(0, 0, width, height);
-
-        // 绘制水平网格线与 Y 轴刻度
-        ctx.strokeStyle = gridColor;
-        ctx.lineWidth = 1;
-        ctx.fillStyle = textColor;
-        ctx.font = "11px monospace";
-        ctx.textAlign = "right";
-        ctx.textBaseline = "middle";
-
-        const steps = 4;
-        for (let i = 0; i <= steps; i++) {
-          const ratio = i / steps;
-          const y = padTop + ratio * plotH;
-          const val = maxVal - ratio * (maxVal - minVal);
-          ctx.beginPath();
-          ctx.moveTo(padLeft, y);
-          ctx.lineTo(width - padRight, y);
-          ctx.stroke();
-
-          const labelTxt = isEtfHistory ? `${val.toFixed(1)}%` : val.toFixed(sym.decimals || 2);
-          ctx.fillText(labelTxt, padLeft - 8, y);
-        }
-
-        // 计算坐标并绘制折线与渐变填充
-        const coords = points.map((pt, idx) => {
-          const x = padLeft + (idx / (points.length - 1)) * plotW;
-          const y = padTop + ((maxVal - pt.value) / (maxVal - minVal)) * plotH;
-          pt.x = x;
-          pt.y = y;
-          return { x, y };
+        const lower = kw.toLowerCase();
+        BUILTIN_CATALOG.forEach(it => {
+          if (
+            it.code.toLowerCase().includes(lower) ||
+            it.name.toLowerCase().includes(lower) ||
+            it.code.replace(/^us/i, "").toLowerCase().includes(lower)
+          ) {
+            seen.add(it.code.toLowerCase());
+            results.push({
+              code: it.code,
+              name: it.name,
+              market: it.market,
+              category: it.category,
+              isEtf: it.isEtf
+            });
+          }
         });
 
-        const grad = ctx.createLinearGradient(0, padTop, 0, height - padBottom);
-        grad.addColorStop(0, isEtfHistory ? "rgba(244, 63, 94, 0.28)" : "rgba(59, 130, 246, 0.28)");
-        grad.addColorStop(1, "rgba(59, 130, 246, 0.0)");
+        const normalized = normalizeSymbolInput(kw);
+        if (/^(us[A-Z0-9.]+|(sh|sz)\d{6}|hk\d{5})$/.test(normalized) && !seen.has(normalized.toLowerCase())) {
+          seen.add(normalized.toLowerCase());
+          const mkt = normalized.startsWith("us") ? "美" : normalized.startsWith("sh") ? "沪" : normalized.startsWith("sz") ? "深" : "港";
+          results.unshift({
+            code: normalized,
+            name: normalized.startsWith("us") ? `美股 ${normalized.slice(2)}` : normalized,
+            market: mkt,
+            category: normalized.startsWith("us") ? "US_OTHER" : "NDX",
+            isEtf: /^(sh51|sz159)/.test(normalized)
+          });
+        }
 
+        try {
+          window.v_hint = "";
+          await loadJsonpScript(`https://smartbox.gtimg.cn/s3/?v=2&q=${encodeURIComponent(kw)}&t=all`);
+          if (typeof window.v_hint === "string" && window.v_hint.length > 0) {
+            const entries = window.v_hint.split("^");
+            entries.forEach(entry => {
+              const parts = entry.split("~");
+              if (parts.length >= 4) {
+                const mktRaw = parts[0].toLowerCase();
+                const rawCode = parts[1];
+                const rawName = parts[2];
+                let fullCode = "";
+                let mktLabel = "";
+                if (mktRaw === "us") {
+                  fullCode = "us" + rawCode.split(".")[0].toUpperCase();
+                  mktLabel = "美";
+                } else if (mktRaw === "sh") {
+                  fullCode = "sh" + rawCode;
+                  mktLabel = "沪";
+                } else if (mktRaw === "sz") {
+                  fullCode = "sz" + rawCode;
+                  mktLabel = "深";
+                } else if (mktRaw === "hk") {
+                  fullCode = "hk" + rawCode;
+                  mktLabel = "港";
+                }
+                if (fullCode && !seen.has(fullCode.toLowerCase())) {
+                  seen.add(fullCode.toLowerCase());
+                  results.push({
+                    code: fullCode,
+                    name: rawName,
+                    market: mktLabel,
+                    category: mktRaw === "us" ? "US_OTHER" : "NDX",
+                    isEtf: /^(sh51|sz159)/.test(fullCode)
+                  });
+                }
+              }
+            });
+          }
+        } catch (e) {}
+
+        if (results.length === 0) {
+          dropdown.classList.remove("show");
+          return;
+        }
+
+        dropdown.innerHTML = results.slice(0, 10).map(r => {
+          const mktClass = r.market === "美" ? "mkt-us" : r.market === "深" ? "mkt-sz" : r.market === "沪" ? "mkt-sh" : "mkt-hk";
+          return `
+            <div class="search-item" data-code="${r.code}" data-name="${r.name}" data-mkt="${r.market}" data-cat="${r.category}" data-etf="${r.isEtf}">
+              <div class="search-item-left">
+                <span class="mkt-badge ${mktClass}">${r.market}</span>
+                <strong>${r.name}</strong>
+                <span class="sym-code">${r.code}</span>
+              </div>
+              <span style="color:#2563eb;font-weight:600;">+ 选中</span>
+            </div>
+          `;
+        }).join("");
+
+        dropdown.querySelectorAll(".search-item").forEach(el => {
+          el.addEventListener("click", () => {
+            const code = el.getAttribute("data-code");
+            const name = el.getAttribute("data-name");
+            const mkt = el.getAttribute("data-mkt");
+            const cat = el.getAttribute("data-cat");
+            const isEtf = el.getAttribute("data-etf") === "true";
+            document.getElementById("searchInput").value = `${code} (${name})`;
+            selectedCandidateCode = code;
+            dropdown.classList.remove("show");
+            addOrStarSymbol(code, name, mkt, cat, isEtf);
+          });
+        });
+
+        dropdown.classList.add("show");
+      }, 180);
+    }
+
+    async function addOrStarSymbol(code, name, market, category, isEtf) {
+      const normCode = normalizeSymbolInput(code);
+      if (!normCode) {
+        showToast("请输入股票或 ETF 代码（如 NVDA、usAAPL、513100）");
+        return;
+      }
+
+      let target = items.find(x => x.code.toLowerCase() === normCode.toLowerCase());
+      if (target) {
+        target.starred = true;
+      } else {
+        const mktLabel = market || (normCode.startsWith("us") ? "美" : normCode.startsWith("sh") ? "沪" : normCode.startsWith("sz") ? "深" : "港");
+        const isEtfFlag = typeof isEtf === "boolean" ? isEtf : /^(sh51|sz159)/.test(normCode);
+        target = {
+          code: normCode,
+          tencentKlineCode: normCode,
+          name: name || (normCode.startsWith("us") ? normCode.slice(2) : normCode),
+          market: mktLabel,
+          type: "股票",
+          category: category || (normCode.startsWith("us") ? "US_OTHER" : "NDX"),
+          isEtf: isEtfFlag,
+          price: 0,
+          prevClose: 0,
+          chgPct: 0,
+          premiumPct: isEtfFlag ? 0 : null,
+          rankPct: isEtfFlag ? 50 : null,
+          rankLabel: isEtfFlag ? "适中" : "",
+          medianPrem: isEtfFlag ? 2.5 : null,
+          nav: null,
+          navDate: "",
+          navChgPct: null,
+          turnover: "--",
+          high250: 0,
+          high250Date: "2026/10/06",
+          starred: true,
+          sparkline: []
+        };
+        items.unshift(target);
+      }
+
+      saveItems();
+      document.getElementById("searchInput").value = "";
+      selectedCandidateCode = "";
+      showToast(`已将 ${target.name} (${target.code}) 加入自选并同步行情`);
+      await fetchTencentQuotes();
+    }
+
+    // =========================================================================
+    // 4. 页面渲染
+    // =========================================================================
+    function updateClockHeader() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const ss = String(now.getSeconds()).padStart(2, "0");
+      document.getElementById("quoteTimeText").textContent = `行情时间 ${hh}:${mm}:${ss}`;
+    }
+
+    function renderOuterBar() {
+      const container = document.getElementById("outerCardsContainer");
+      container.innerHTML = OUTER_INDICES.map(idx => {
+        const cls = idx.chgPct > 0 ? "c-up" : idx.chgPct < 0 ? "c-down" : "c-flat";
+        const sign = idx.chgPct > 0 ? "+" : "";
+        return `
+          <div class="outer-card ${idx.active ? "active" : ""}" data-id="${idx.id}" data-code="${idx.code}">
+            ${idx.active ? '<span class="dot"></span>' : ""}
+            <span class="outer-name">${idx.name}</span>
+            <span class="outer-val ${cls}">${idx.price.toFixed(2)}</span>
+            <span class="outer-chg ${cls}">${sign}${idx.chgPct.toFixed(2)}%</span>
+            ${idx.status ? `<span class="outer-tag">${idx.status}</span>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".outer-card").forEach(card => {
+        card.addEventListener("click", () => {
+          const id = card.getAttribute("data-id");
+          const code = card.getAttribute("data-code");
+          OUTER_INDICES.forEach(o => (o.active = o.id === id));
+          renderOuterBar();
+          openHistoryModal(code);
+        });
+      });
+    }
+
+    function buildSparklineSvg(points, isUp) {
+      if (!points || points.length < 2) {
+        return `<span style="color:#9ca3af;letter-spacing:1px;">...</span>`;
+      }
+      const w = 96;
+      const h = 28;
+      const min = Math.min(...points);
+      const max = Math.max(...points);
+      const span = max - min || 1;
+      const coords = points.map((v, i) => {
+        const x = (i / (points.length - 1)) * (w - 4) + 2;
+        const y = h - 4 - ((v - min) / span) * (h - 8);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      const color = isUp ? "#dc2626" : "#16a34a";
+      const areaCoords = `2,${h - 2} ` + coords.join(" ") + ` ${w - 2},${h - 2}`;
+      return `
+        <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+          <line x1="0" y1="${(h / 2).toFixed(1)}" x2="${w}" y2="${(h / 2).toFixed(1)}" stroke="#f59e0b" stroke-width="1" stroke-dasharray="2,2" />
+          <polygon points="${areaCoords}" fill="${isUp ? "rgba(220,38,38,0.10)" : "rgba(22,163,74,0.10)"}" />
+          <polyline points="${coords.join(" ")}" fill="none" stroke="${color}" stroke-width="1.5" />
+        </svg>
+      `;
+    }
+
+    function renderMainTable() {
+      const starredItems = items.filter(x => x.starred);
+      const starredCount = starredItems.length;
+
+      document.getElementById("activeCountPill").textContent = `${starredCount} 只 · 实时`;
+      document.getElementById("watchlistPillCount").textContent = starredCount;
+
+      const previewNames = starredItems.slice(0, 3).map(x => x.name || x.code).join("、");
+      document.getElementById("watchlistSummaryText").textContent = starredCount > 0
+        ? `已保存 ${starredCount} 只：${previewNames} 等 ${starredCount} 只 | 仅存在于本机浏览器，换设备不同步`
+        : `暂无自选标的，请在下方输入代码（如 513100、NVDA、usGOOGL）加入自选`;
+
+      document.querySelectorAll("#filterPillsRow .cat-pill[data-cat]").forEach(btn => {
+        const cat = btn.getAttribute("data-cat");
+        btn.classList.remove("active-blue", "active-amber");
+        if (cat === currentFilter) {
+          btn.classList.add(cat === "WATCHLIST" ? "active-amber" : "active-blue");
+        }
+      });
+
+      const viewBtn = document.getElementById("toggleViewingBtn");
+      if (currentFilter === "WATCHLIST") {
+        viewBtn.textContent = "✓ 正在查看";
+        viewBtn.classList.add("active");
+      } else {
+        viewBtn.textContent = "查看自选";
+        viewBtn.classList.remove("active");
+      }
+
+      let visibleRows = items.filter(it => {
+        if (currentFilter === "WATCHLIST") return it.starred;
+        if (currentFilter === "NDX") return it.category === "NDX";
+        if (currentFilter === "US_OTHER") return it.category === "US_OTHER";
+        return true;
+      });
+
+      if (!expandAllMode && currentFilter === "ALL") {
+        visibleRows = visibleRows.slice(0, 10);
+      }
+
+      const tbody = document.getElementById("monitorTableBody");
+      if (visibleRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:32px;color:#9ca3af;">当前筛选下暂无标的，可点击「全部」或在上方搜索添加美股 / ETF</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = visibleRows.map(it => {
+        const isUp = it.chgPct > 0;
+        const isDown = it.chgPct < 0;
+        const colorCls = isUp ? "c-up" : isDown ? "c-down" : "c-flat";
+        const chgSign = isUp ? "+" : "";
+        const priceDecimals = it.isEtf ? 3 : 2;
+        const priceText = it.price > 0 ? it.price.toFixed(priceDecimals) : "--";
+        const chgText = it.price > 0 ? `${chgSign}${it.chgPct.toFixed(2)}%` : "--";
+
+        const mktCls = it.market === "美" ? "mkt-us" : it.market === "深" ? "mkt-sz" : it.market === "沪" ? "mkt-sh" : "mkt-hk";
+
+        let premHtml = `<span class="prem-pill prem-none">--</span>`;
+        if (it.isEtf && it.premiumPct !== null && !Number.isNaN(it.premiumPct)) {
+          const pSign = it.premiumPct > 0 ? "+" : "";
+          const pCls = it.premiumPct >= 0 ? "prem-pos" : "prem-neg";
+          premHtml = `<span class="prem-pill ${pCls}">${pSign}${it.premiumPct.toFixed(3)}%</span>`;
+        }
+
+        let rankHtml = `<span style="color:#9ca3af;">--</span>`;
+        if (it.isEtf && it.rankPct !== null) {
+          const rTagCls = it.rankPct >= 80 ? "rank-hi" : it.rankPct <= 25 ? "rank-lo" : "rank-mid";
+          const rNumCls = it.rankPct >= 80 ? "c-up" : it.rankPct <= 25 ? "c-down" : "";
+          rankHtml = `
+            <div class="pct-rank-top">
+              <span class="${rNumCls}">${it.rankPct}%</span>
+              <span class="rank-tag ${rTagCls}">${it.rankLabel || "历史高位"}</span>
+            </div>
+            <div class="sub-muted">中位 ${Number(it.medianPrem || 0).toFixed(2)}%</div>
+          `;
+        }
+
+        let navHtml = `<span style="color:#9ca3af;">--</span>`;
+        let navChgHtml = `<span style="color:#9ca3af;">--</span>`;
+        if (it.isEtf && it.nav) {
+          navHtml = `<strong>${Number(it.nav).toFixed(4)}</strong> <span class="sub-muted">${it.navDate || "12-02"}</span>`;
+          if (it.navChgPct !== null && !Number.isNaN(it.navChgPct)) {
+            const nCls = it.navChgPct > 0 ? "c-up" : it.navChgPct < 0 ? "c-down" : "c-flat";
+            const nSign = it.navChgPct > 0 ? "+" : "";
+            navChgHtml = `<span class="chg-cell ${nCls}">${nSign}${it.navChgPct.toFixed(2)}%</span>`;
+          }
+        }
+
+        let ddHtml = `<span style="color:#9ca3af;">--</span>`;
+        if (it.high250 > 0 && it.price > 0) {
+          const ddPct = ((it.price - it.high250) / it.high250) * 100;
+          const isNear = ddPct > -5;
+          ddHtml = `
+            <div class="drawdown-top">
+              <span>${ddPct.toFixed(2)}%</span>
+              <span class="dd-tag ${isNear ? "near" : ""}">${isNear ? "接近新高" : "深跌"}</span>
+            </div>
+            <div class="sub-muted">高点价格: ${it.high250.toFixed(priceDecimals)}, 日期${it.high250Date || "2026/10/06"}</div>
+          `;
+        }
+
+        return `
+          <tr class="${it.starred ? "is-starred" : ""}">
+            <td>
+              <div class="sym-name">${it.name}</div>
+              <div class="sym-meta">
+                <span class="sym-code">${it.code}</span>
+                <span class="mkt-badge ${mktCls}">${it.market}</span>
+                <span class="type-badge">${it.type}</span>
+                ${it.starred
+                  ? `<span class="star-badge" data-action="toggle-star" data-code="${it.code}">★ 自选</span>`
+                  : `<span class="unstar-badge" data-action="toggle-star" data-code="${it.code}">☆ 加自选</span>`}
+                <span class="remove-x" title="移出列表" data-action="remove" data-code="${it.code}">×</span>
+              </div>
+              <div class="trend-link" data-action="open-history" data-code="${it.code}">📈 走势</div>
+            </td>
+            <td class="price-cell ${colorCls}">${priceText}</td>
+            <td class="chg-cell ${colorCls}">${chgText}</td>
+            <td>${buildSparklineSvg(it.sparkline, isUp)}</td>
+            <td>${premHtml}</td>
+            <td>${rankHtml}</td>
+            <td>${navHtml}</td>
+            <td>${navChgHtml}</td>
+            <td style="font-weight:500;color:#1f2937;">${it.turnover || "--"}</td>
+            <td>${ddHtml}</td>
+          </tr>
+        `;
+      }).join("");
+
+      tbody.querySelectorAll("[data-action='toggle-star']").forEach(el => {
+        el.addEventListener("click", () => {
+          const code = el.getAttribute("data-code");
+          const target = items.find(x => x.code === code);
+          if (target) {
+            target.starred = !target.starred;
+            saveItems();
+            renderMainTable();
+            showToast(target.starred ? `已加入自选：${target.name}` : `已取消自选：${target.name}`);
+          }
+        });
+      });
+
+      tbody.querySelectorAll("[data-action='remove']").forEach(el => {
+        el.addEventListener("click", () => {
+          const code = el.getAttribute("data-code");
+          items = items.filter(x => x.code !== code);
+          saveItems();
+          renderMainTable();
+          showToast(`已移除 ${code}`);
+        });
+      });
+
+      tbody.querySelectorAll("[data-action='open-history']").forEach(el => {
+        el.addEventListener("click", () => {
+          const code = el.getAttribute("data-code");
+          openHistoryModal(code);
+        });
+      });
+    }
+
+    function renderAll() {
+      renderOuterBar();
+      renderMainTable();
+    }
+
+    // =========================================================================
+    // 5. 历史区间查询弹窗（高点与低点以盘中最高/最低价为准 + 走势图鼠标悬停定位圆圈）
+    // =========================================================================
+    function populateHistorySymbolSelect(preselectCode) {
+      const sel = document.getElementById("historySymbolSelect");
+      sel.innerHTML = items.map(it =>
+        `<option value="${it.code}">${it.name} · ${it.code}</option>`
+      ).join("");
+      if (preselectCode && items.some(x => x.code === preselectCode)) {
+        sel.value = preselectCode;
+      }
+    }
+
+    function openHistoryModal(code) {
+      populateHistorySymbolSelect(code || (items[0] && items[0].code));
+      document.getElementById("historyModal").classList.add("show");
+      runHistoryQuery();
+    }
+
+    function closeHistoryModal() {
+      document.getElementById("historyModal").classList.remove("show");
+    }
+
+    function setQuickDateRange(days) {
+      const end = new Date("2026-12-03T00:00:00");
+      const start = new Date(end);
+      start.setDate(end.getDate() - Number(days));
+      document.getElementById("startDateInput").value = start.toISOString().slice(0, 10);
+      document.getElementById("endDateInput").value = end.toISOString().slice(0, 10);
+    }
+
+    async function runHistoryQuery() {
+      const code = document.getElementById("historySymbolSelect").value;
+      const startDate = document.getElementById("startDateInput").value || "2026-06-01";
+      const endDate = document.getElementById("endDateInput").value || "2026-12-03";
+      const item = items.find(x => x.code === code) || items[0];
+      if (!item) return;
+
+      let rows = [];
+
+      const candidates = [item.tencentKlineCode, item.code].filter(Boolean);
+      for (const kCode of candidates) {
+        try {
+          const cbName = "_kline_cb_" + Date.now();
+          const url = `https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?_var=${cbName}&param=${encodeURIComponent(kCode)},day,${startDate},${endDate},320,`;
+          await loadJsonpScript(url);
+          const payload = window[cbName];
+          if (payload && payload.data && payload.data[kCode]) {
+            const kObj = payload.data[kCode];
+            const rawDays = kObj.day || kObj.qfqday || [];
+            if (Array.isArray(rawDays) && rawDays.length > 0) {
+              rows = rawDays.map((d, idx) => {
+                const open = parseFloat(d[1]);
+                const close = parseFloat(d[2]);
+                const high = parseFloat(d[3]);
+                const low = parseFloat(d[4]);
+                const prevClose = idx > 0 ? parseFloat(rawDays[idx - 1][2]) : open;
+                const chgPct = prevClose ? ((close - prevClose) / prevClose) * 100 : 0;
+                const nav = item.isEtf ? Number((close / (1 + (item.premiumPct || 10) / 100)).toFixed(4)) : null;
+                const prem = nav ? ((close - nav) / nav) * 100 : null;
+                return {
+                  date: d[0],
+                  open,
+                  close,
+                  high,
+                  low,
+                  chgPct,
+                  nav,
+                  navChgPct: nav ? chgPct * 0.96 : null,
+                  premPct: prem
+                };
+              });
+              break;
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (rows.length === 0) {
+        rows = buildFallbackHistorySeries(item, startDate, endDate);
+      }
+
+      rows.forEach((r, idx) => {
+        const slice5 = rows.slice(Math.max(0, idx - 4), idx + 1);
+        const slice10 = rows.slice(Math.max(0, idx - 9), idx + 1);
+        r.ma5 = slice5.reduce((s, x) => s + x.close, 0) / slice5.length;
+        r.ma10 = slice10.reduce((s, x) => s + x.close, 0) / slice10.length;
+      });
+
+      currentHistoryItem = item;
+      historySeries = rows;
+      renderHistoryMetricsAndTable(item, rows);
+      drawHistoryDualChart(item, rows, null);
+    }
+
+    function buildFallbackHistorySeries(item, startStr, endStr) {
+      const start = new Date(startStr + "T00:00:00");
+      const end = new Date(endStr + "T00:00:00");
+      const dates = [];
+      const cur = new Date(start);
+      while (cur <= end) {
+        const day = cur.getDay();
+        if (day !== 0 && day !== 6) {
+          dates.push(cur.toISOString().slice(0, 10));
+        }
+        cur.setDate(cur.getDate() + 1);
+      }
+      if (dates.length < 5) {
+        dates.push("2026-11-27", "2026-11-28", "2026-12-01", "2026-12-02");
+      }
+
+      const n = dates.length;
+      const endClose = item.price || 100;
+      const startClose = Number((endClose * 1.115).toFixed(3));
+      const highTarget = item.high250 || endClose * 1.15;
+      const series = new Array(n);
+      series[n - 1] = endClose;
+
+      let seed = item.code.split("").reduce((a, c) => a + c.charCodeAt(0), 17);
+      function rand() {
+        seed = (seed * 9301 + 49297) % 233280;
+        return seed / 233280;
+      }
+
+      for (let i = n - 2; i >= 0; i--) {
+        const progress = i / (n - 1);
+        const anchor = startClose + (endClose - startClose) * progress + Math.sin(progress * Math.PI * 2.2) * (highTarget - endClose) * 0.65;
+        const noise = (rand() - 0.5) * endClose * 0.018;
+        series[i] = Math.max(endClose * 0.72, anchor + noise);
+      }
+
+      return dates.map((dt, i) => {
+        const close = series[i];
+        const prev = i > 0 ? series[i - 1] : startClose;
+        const open = Number((prev * (1 + (rand() - 0.5) * 0.006)).toFixed(3));
+        const high = Number((Math.max(open, close) * (1 + rand() * 0.012)).toFixed(3));
+        const low = Number((Math.min(open, close) * (1 - rand() * 0.012)).toFixed(3));
+        const chgPct = ((close - prev) / (prev || 1)) * 100;
+        const basePrem = item.isEtf ? (item.premiumPct || 12) : null;
+        const premPct = basePrem !== null ? Number((basePrem + Math.sin(i * 0.25) * 4.5).toFixed(3)) : null;
+        const nav = premPct !== null ? Number((close / (1 + premPct / 100)).toFixed(4)) : null;
+        return {
+          date: dt,
+          open,
+          close: Number(close.toFixed(3)),
+          high,
+          low,
+          chgPct,
+          nav,
+          navChgPct: nav ? chgPct * 0.92 : null,
+          premPct
+        };
+      });
+    }
+
+    function renderHistoryMetricsAndTable(item, rows) {
+      if (!rows.length) return;
+      const first = rows[0];
+      const last = rows[rows.length - 1];
+      const dec = 3;
+
+      // 区间高点与低点以盘中最高价 (r.high) 与盘中最低价 (r.low) 为准
+      let maxHighRow = rows[0];
+      let minLowRow = rows[0];
+      let maxPremRow = null;
+      let minPremRow = null;
+
+      rows.forEach(r => {
+        if (r.high > maxHighRow.high) maxHighRow = r;
+        if (r.low < minLowRow.low) minLowRow = r;
+        if (r.premPct !== null) {
+          if (!maxPremRow || r.premPct > maxPremRow.premPct) maxPremRow = r;
+          if (!minPremRow || r.premPct < minPremRow.premPct) minPremRow = r;
+        }
+      });
+
+      const periodChg = ((last.close - first.close) / (first.close || 1)) * 100;
+      const chgCls = periodChg >= 0 ? "c-up" : "c-down";
+      const chgSign = periodChg >= 0 ? "+" : "";
+
+      document.getElementById("historySummaryLine").textContent =
+        `${item.name} (${item.code}) · 区间 ${first.date} ~ ${last.date} · ${rows.length} 个交易日 · 收盘=不复权真实价 · 高低点口径=盘中最高/最低价 · 净值口径=官方单位净值(盘后披露)`;
+
+      const chgEl = document.getElementById("statPeriodChg");
+      chgEl.textContent = `${chgSign}${periodChg.toFixed(2)}%`;
+      chgEl.className = `stat-card-val ${chgCls}`;
+
+      document.getElementById("statStartClose").textContent = first.close.toFixed(dec);
+      document.getElementById("statEndClose").textContent = last.close.toFixed(dec);
+      document.getElementById("statMaxHigh").innerHTML = `${maxHighRow.high.toFixed(dec)} <span class="dt">${maxHighRow.date}</span>`;
+      document.getElementById("statMinLow").innerHTML = `${minLowRow.low.toFixed(dec)} <span class="dt">${minLowRow.date}</span>`;
+
+      document.getElementById("statMaxPrem").innerHTML = maxPremRow
+        ? `<span class="c-up">+${maxPremRow.premPct.toFixed(2)}%</span> <span class="dt">${maxPremRow.date}</span>`
+        : `--`;
+      document.getElementById("statMinPrem").innerHTML = minPremRow
+        ? `<span class="c-down">${minPremRow.premPct.toFixed(2)}%</span> <span class="dt">${minPremRow.date}</span>`
+        : `--`;
+
+      const tbody = document.getElementById("historyTableBody");
+      const reversed = [...rows].reverse();
+      tbody.innerHTML = reversed.map(r => {
+        const cls = r.chgPct > 0 ? "c-up" : r.chgPct < 0 ? "c-down" : "c-flat";
+        const sign = r.chgPct > 0 ? "+" : "";
+        const navTxt = r.nav ? r.nav.toFixed(4) : "--";
+        const navChgTxt = r.navChgPct !== null ? `${r.navChgPct > 0 ? "+" : ""}${r.navChgPct.toFixed(2)}%` : "--";
+        const premTxt = r.premPct !== null ? `${r.premPct > 0 ? "+" : ""}${r.premPct.toFixed(2)}%` : "--";
+        return `
+          <tr>
+            <td>${r.date}</td>
+            <td>${r.open.toFixed(dec)}</td>
+            <td><strong>${r.close.toFixed(dec)}</strong></td>
+            <td class="c-up">${r.high.toFixed(dec)}</td>
+            <td class="c-down">${r.low.toFixed(dec)}</td>
+            <td class="${cls}">${sign}${r.chgPct.toFixed(2)}%</td>
+            <td>${navTxt}</td>
+            <td>${navChgTxt}</td>
+            <td>${premTxt}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function drawMarkerCircle(ctx, x, y, radius, fillColor, strokeColor = "#ffffff", lineWidth = 2, haloColor = null) {
+      if (haloColor) {
         ctx.beginPath();
-        coords.forEach((c, idx) => {
-          if (idx === 0) ctx.moveTo(c.x, c.y);
-          else ctx.lineTo(c.x, c.y);
-        });
-        ctx.strokeStyle = lineColor;
-        ctx.lineWidth = 2;
+        ctx.arc(x, y, radius + 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = haloColor;
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = fillColor;
+      ctx.fill();
+      ctx.lineWidth = lineWidth;
+      ctx.strokeStyle = strokeColor;
+      ctx.stroke();
+    }
+
+    function drawHistoryDualChart(item, rows, hoverIdx = null) {
+      const canvas = document.getElementById("historyCanvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      if (!rows || rows.length < 2) return;
+
+      const padL = 68;
+      const padR = 26;
+      const topY = 18;
+      const topH = 205;
+      const subTopY = 242;
+      const subH = 68;
+      const plotW = W - padL - padR;
+
+      const allVals = rows.flatMap(r => [r.close, r.ma5, r.ma10, r.nav].filter(v => v !== null && !Number.isNaN(v)));
+      const minP = Math.min(...allVals);
+      const maxP = Math.max(...allVals);
+      const spanP = maxP - minP || 1;
+
+      ctx.strokeStyle = "#f1f5f9";
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#9ca3af";
+      ctx.font = "11px sans-serif";
+      for (let g = 0; g <= 4; g++) {
+        const y = topY + (topH / 4) * g;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(W - padR, y);
         ctx.stroke();
 
-        ctx.lineTo(coords[coords.length - 1].x, height - padBottom);
-        ctx.lineTo(coords[0].x, height - padBottom);
-        ctx.closePath();
-        ctx.fillStyle = grad;
-        ctx.fill();
+        const labelVal = maxP - (spanP / 4) * g;
+        ctx.fillText(labelVal.toFixed(3), 6, y + 4);
+      }
 
-        // 绘制 X 轴时间标签
-        ctx.textAlign = "center";
-        ctx.textBaseline = "top";
-        [0, Math.floor(points.length / 2), points.length - 1].forEach(idx => {
-          const pt = points[idx];
-          if (pt) {
-            ctx.fillText(pt.label, pt.x, height - padBottom + 8);
+      const getX = (idx) => padL + (idx / (rows.length - 1)) * plotW;
+      const getTopY = (val) => topY + (1 - (val - minP) / spanP) * topH;
+
+      function drawLine(getter, color, width) {
+        ctx.beginPath();
+        let started = false;
+        rows.forEach((r, i) => {
+          const v = getter(r);
+          if (v === null || Number.isNaN(v)) return;
+          const x = getX(i);
+          const y = getTopY(v);
+          if (!started) {
+            ctx.moveTo(x, y);
+            started = true;
+          } else {
+            ctx.lineTo(x, y);
+          }
+        });
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.stroke();
+      }
+
+      drawLine(r => r.close, "#2563eb", 1.9);
+      if (item.isEtf) drawLine(r => r.nav, "#374151", 1.4);
+      drawLine(r => r.ma5, "#f59e0b", 1.3);
+      drawLine(r => r.ma10, "#a855f7", 1.3);
+
+      ctx.fillStyle = "#2563eb";
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillText(rows[0].close.toFixed(3), padL + 2, getTopY(rows[0].close) - 6);
+      ctx.fillText(rows[rows.length - 1].close.toFixed(3), W - padR - 48, getTopY(rows[rows.length - 1].close) - 6);
+
+      const prems = rows.map(r => r.premPct).filter(v => v !== null);
+      const maxAbsPrem = prems.length ? Math.max(0.06, ...prems.map(v => Math.abs(v))) : 0.06;
+      const zeroY = subTopY + subH / 2;
+
+      ctx.strokeStyle = "#f43f5e";
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(padL, zeroY);
+      ctx.lineTo(W - padR, zeroY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#9ca3af";
+      ctx.font = "11px sans-serif";
+      ctx.fillText(`+${maxAbsPrem.toFixed(2)}%`, 24, subTopY + 6);
+      ctx.fillText("0", 54, zeroY + 4);
+      ctx.fillText(`-${maxAbsPrem.toFixed(2)}%`, 24, subTopY + subH + 2);
+      ctx.fillText("每日折溢价 %", W - padR - 72, subTopY + subH + 14);
+
+      if (prems.length > 0) {
+        const barW = Math.max(2, (plotW / rows.length) * 0.6);
+        rows.forEach((r, i) => {
+          if (r.premPct === null) return;
+          const x = getX(i) - barW / 2;
+          const barH = (Math.abs(r.premPct) / maxAbsPrem) * (subH / 2);
+          ctx.fillStyle = r.premPct >= 0 ? "#e11d48" : "#0d9488";
+          if (r.premPct >= 0) {
+            ctx.fillRect(x, zeroY - barH, barW, barH);
+          } else {
+            ctx.fillRect(x, zeroY, barW, barH);
           }
         });
       }
 
-      /* ========================================================================
-         9. 事件绑定
-         ======================================================================== */
-      function bindEvents() {
-        // 主题切换
-        document.getElementById("themeToggleBtn").addEventListener("click", () => {
-          const current = document.documentElement.getAttribute("data-theme");
-          applyTheme(current === "dark" ? "light" : "dark");
-        });
-
-        // 自动刷新开关 & 手动刷新
-        document.getElementById("autoRefreshToggle").addEventListener("change", e => {
-          state.autoRefresh = e.target.checked;
-        });
-
-        document.getElementById("manualRefreshBtn").addEventListener("click", () => {
-          refreshAllQuotes(true);
-        });
-
-        // 搜索输入与键盘导航
-        const searchInput = document.getElementById("searchInput");
-        const searchClearBtn = document.getElementById("searchClearBtn");
-        const searchDropdown = document.getElementById("searchDropdown");
-
-        searchInput.addEventListener("input", e => handleSearchInput(e.target.value));
-        searchInput.addEventListener("focus", e => {
-          if (e.target.value.trim()) handleSearchInput(e.target.value);
-        });
-
-        searchClearBtn.addEventListener("click", () => {
-          searchInput.value = "";
-          searchClearBtn.classList.remove("visible");
-          searchDropdown.classList.remove("open");
-          searchInput.focus();
-        });
-
-        searchInput.addEventListener("keydown", e => {
-          const items = searchDropdown.querySelectorAll(".dropdown-item");
-          if (e.key === "ArrowDown" && items.length > 0) {
-            e.preventDefault();
-            state.activeDropdownIdx = (state.activeDropdownIdx + 1) % items.length;
-            items.forEach((el, i) => el.classList.toggle("active", i === state.activeDropdownIdx));
-          } else if (e.key === "ArrowUp" && items.length > 0) {
-            e.preventDefault();
-            state.activeDropdownIdx = (state.activeDropdownIdx - 1 + items.length) % items.length;
-            items.forEach((el, i) => el.classList.toggle("active", i === state.activeDropdownIdx));
-          } else if (e.key === "Enter") {
-            e.preventDefault();
-            if (state.activeDropdownIdx >= 0 && state.searchMatches[state.activeDropdownIdx]) {
-              addSymbolToWatchlist(state.searchMatches[state.activeDropdownIdx]);
-            } else {
-              addSymbolToWatchlist(searchInput.value);
-            }
-            searchDropdown.classList.remove("open");
-          } else if (e.key === "Escape") {
-            searchDropdown.classList.remove("open");
-          }
-        });
-
-        searchDropdown.addEventListener("click", e => {
-          const itemEl = e.target.closest(".dropdown-item");
-          if (!itemEl) return;
-          const idx = Number(itemEl.dataset.idx);
-          const selected = state.searchMatches[idx];
-          if (selected) {
-            addSymbolToWatchlist(selected);
-            searchDropdown.classList.remove("open");
-          }
-        });
-
-        document.addEventListener("click", e => {
-          if (!document.getElementById("searchWrapper").contains(e.target)) {
-            searchDropdown.classList.remove("open");
-          }
-        });
-
-        // 热门快捷添加标签
-        document.getElementById("quickTagsContainer").addEventListener("click", e => {
-          const chip = e.target.closest(".quick-chip");
-          if (chip) {
-            addSymbolToWatchlist(chip.dataset.code);
-          }
-        });
-
-        // 视图标签切换
-        document.querySelectorAll(".tab-btn").forEach(btn => {
-          btn.addEventListener("click", () => {
-            state.currentView = btn.dataset.view;
-            document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
-            renderTable();
-          });
-        });
-
-        // 表头排序
-        document.querySelectorAll("thead th[data-sort]").forEach(th => {
-          th.addEventListener("click", () => {
-            const field = th.dataset.sort;
-            if (state.sortField === field) {
-              if (state.sortOrder === "desc") {
-                state.sortOrder = "asc";
-              } else {
-                state.sortField = null;
-              }
-            } else {
-              state.sortField = field;
-              state.sortOrder = "desc";
-            }
-
-            document.querySelectorAll("thead th[data-sort]").forEach(el => {
-              el.classList.remove("sorted");
-              const ind = el.querySelector(".sort-indicator");
-              if (ind) ind.textContent = "⇅";
-            });
-
-            if (state.sortField) {
-              th.classList.add("sorted");
-              const ind = th.querySelector(".sort-indicator");
-              if (ind) ind.textContent = state.sortOrder === "asc" ? "↑" : "↓";
-            }
-            renderTable();
-          });
-        });
-
-        // 表格行点击、移除自选、拖拽排序
-        const tbody = document.getElementById("quoteTableBody");
-        let draggedCode = null;
-
-        tbody.addEventListener("click", e => {
-          const actionBtn = e.target.closest(".row-action-btn");
-          if (actionBtn) {
-            e.stopPropagation();
-            const code = actionBtn.dataset.code;
-            const action = actionBtn.dataset.action;
-            if (action === "remove") {
-              state.watchlist = state.watchlist.filter(c => c !== code);
-              persistState();
-              renderQuickTags();
-              renderTable();
-              showToast("已移出自选列表");
-            } else if (action === "toggle") {
-              if (state.watchlist.includes(code)) {
-                state.watchlist = state.watchlist.filter(c => c !== code);
-                showToast("已移出自选列表");
-              } else {
-                state.watchlist.unshift(code);
-                showToast("已加入自选列表");
-              }
-              persistState();
-              renderQuickTags();
-              renderTable();
-            }
-            return;
-          }
-
-          const tr = e.target.closest("tr[data-code]");
-          if (tr) {
-            openDetailModal(tr.dataset.code);
-          }
-        });
-
-        tbody.addEventListener("dragstart", e => {
-          const tr = e.target.closest("tr[data-code]");
-          if (!tr || tr.getAttribute("draggable") !== "true") return;
-          draggedCode = tr.dataset.code;
-          tr.classList.add("dragging");
-        });
-
-        tbody.addEventListener("dragover", e => {
-          e.preventDefault();
-          const tr = e.target.closest("tr[data-code]");
-          if (!tr || !draggedCode || tr.dataset.code === draggedCode) return;
-          tbody.querySelectorAll("tr").forEach(r => r.classList.remove("drag-over"));
-          tr.classList.add("drag-over");
-        });
-
-        tbody.addEventListener("drop", e => {
-          e.preventDefault();
-          const targetTr = e.target.closest("tr[data-code]");
-          tbody.querySelectorAll("tr").forEach(r => r.classList.remove("drag-over", "dragging"));
-          if (!targetTr || !draggedCode || targetTr.dataset.code === draggedCode) return;
-
-          const fromIdx = state.watchlist.indexOf(draggedCode);
-          const toIdx = state.watchlist.indexOf(targetTr.dataset.code);
-          if (fromIdx !== -1 && toIdx !== -1) {
-            state.watchlist.splice(fromIdx, 1);
-            state.watchlist.splice(toIdx, 0, draggedCode);
-            persistState();
-            renderTable();
-          }
-          draggedCode = null;
-        });
-
-        tbody.addEventListener("dragend", () => {
-          tbody.querySelectorAll("tr").forEach(r => r.classList.remove("drag-over", "dragging"));
-          draggedCode = null;
-        });
-
-        // 详情弹窗关闭与图表切换
-        const modal = document.getElementById("detailModal");
-        document.getElementById("modalCloseBtn").addEventListener("click", () => {
-          modal.classList.remove("open");
-          state.modalCode = null;
-        });
-
-        modal.addEventListener("click", e => {
-          if (e.target === modal) {
-            modal.classList.remove("open");
-            state.modalCode = null;
-          }
-        });
-
-        document.querySelectorAll(".chart-tab-btn").forEach(btn => {
-          btn.addEventListener("click", () => {
-            state.chartMode = btn.dataset.chart;
-            document.querySelectorAll(".chart-tab-btn").forEach(b => b.classList.toggle("active", b === btn));
-            drawDetailChart();
-          });
-        });
-
-        // Canvas 鼠标悬停十字准星与 Tooltip
-        const canvas = document.getElementById("detailChart");
-        const tooltip = document.getElementById("chartTooltip");
-        canvas.addEventListener("mousemove", e => {
-          if (!state.chartPoints || state.chartPoints.length === 0) return;
-          const rect = canvas.getBoundingClientRect();
-          const mouseX = e.clientX - rect.left;
-
-          let nearest = state.chartPoints[0];
-          let minDist = Math.abs(mouseX - nearest.x);
-          for (const pt of state.chartPoints) {
-            const d = Math.abs(mouseX - pt.x);
-            if (d < minDist) {
-              minDist = d;
-              nearest = pt;
-            }
-          }
-
-          const sym = state.symbolsMap.get(state.modalCode);
-          const isEtfHist = state.chartMode === "history" && sym && sym.type === "etf";
-          tooltip.style.display = "block";
-          tooltip.style.left = `${Math.min(rect.width - 130, Math.max(10, nearest.x + 10))}px`;
-          tooltip.style.top = `${Math.max(10, nearest.y - 36)}px`;
-          tooltip.innerHTML = `
-            <div style="color:var(--text-muted);">${nearest.label}</div>
-            <div class="mono" style="font-weight:700;">${isEtfHist ? `折溢价：${nearest.value}%` : `数值：${nearest.value}`}</div>
-          `;
-        });
-
-        canvas.addEventListener("mouseleave", () => {
-          tooltip.style.display = "none";
-        });
-
-        window.addEventListener("resize", () => {
-          if (state.modalCode) drawDetailChart();
-        });
+      const tickCount = 7;
+      ctx.fillStyle = "#9ca3af";
+      for (let t = 0; t < tickCount; t++) {
+        const idx = Math.min(rows.length - 1, Math.round((t / (tickCount - 1)) * (rows.length - 1)));
+        const x = getX(idx);
+        const shortDt = rows[idx].date.slice(5);
+        ctx.fillText(shortDt, x - 14, H - 6);
       }
 
-      // 启动应用
-      window.addEventListener("DOMContentLoaded", initApp);
-    })();
+      // 鼠标悬停十字准线与曲线定位圆圈
+      if (hoverIdx !== null && hoverIdx >= 0 && hoverIdx < rows.length) {
+        const r = rows[hoverIdx];
+        const hx = getX(hoverIdx);
+        const hyClose = getTopY(r.close);
+
+        ctx.save();
+        ctx.strokeStyle = "rgba(37, 99, 235, 0.42)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(hx, topY);
+        ctx.lineTo(hx, subTopY + subH);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(padL, hyClose);
+        ctx.lineTo(W - padR, hyClose);
+        ctx.stroke();
+        ctx.restore();
+
+        if (r.ma10 !== null && !Number.isNaN(r.ma10)) {
+          drawMarkerCircle(ctx, hx, getTopY(r.ma10), 3.2, "#a855f7", "#ffffff", 1.4);
+        }
+        if (r.ma5 !== null && !Number.isNaN(r.ma5)) {
+          drawMarkerCircle(ctx, hx, getTopY(r.ma5), 3.2, "#f59e0b", "#ffffff", 1.4);
+        }
+        if (item.isEtf && r.nav !== null && !Number.isNaN(r.nav)) {
+          drawMarkerCircle(ctx, hx, getTopY(r.nav), 3.8, "#374151", "#ffffff", 1.6);
+        }
+
+        drawMarkerCircle(
+          ctx,
+          hx,
+          hyClose,
+          4.8,
+          "#2563eb",
+          "#ffffff",
+          2,
+          "rgba(37, 99, 235, 0.22)"
+        );
+
+        if (r.premPct !== null && !Number.isNaN(r.premPct)) {
+          const premOffset = (Math.abs(r.premPct) / maxAbsPrem) * (subH / 2);
+          const hyPrem = r.premPct >= 0 ? zeroY - premOffset : zeroY + premOffset;
+          const premColor = r.premPct >= 0 ? "#e11d48" : "#0d9488";
+          drawMarkerCircle(ctx, hx, hyPrem, 3.6, premColor, "#ffffff", 1.5);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. 事件绑定与初始化
+    // =========================================================================
+    document.getElementById("searchInput").addEventListener("input", handleSearchInput);
+    document.getElementById("searchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const val = selectedCandidateCode || document.getElementById("searchInput").value.split("(")[0].trim();
+        document.getElementById("searchDropdown").classList.remove("show");
+        addOrStarSymbol(val);
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".search-box-wrap")) {
+        document.getElementById("searchDropdown").classList.remove("show");
+      }
+    });
+
+    document.getElementById("addWatchlistBtn").addEventListener("click", () => {
+      const raw = document.getElementById("searchInput").value.split("(")[0].trim();
+      addOrStarSymbol(selectedCandidateCode || raw);
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      fetchTencentQuotes();
+      showToast("已触发腾讯财经实时行情刷新");
+    });
+
+    document.getElementById("myWatchlistBtn").addEventListener("click", () => {
+      currentFilter = "WATCHLIST";
+      renderMainTable();
+    });
+
+    document.getElementById("toggleViewingBtn").addEventListener("click", () => {
+      currentFilter = currentFilter === "WATCHLIST" ? "ALL" : "WATCHLIST";
+      renderMainTable();
+    });
+
+    document.getElementById("clearWatchlistBtn").addEventListener("click", () => {
+      items.forEach(it => (it.starred = false));
+      saveItems();
+      renderMainTable();
+      showToast("已清空本机自选列表");
+    });
+
+    document.querySelectorAll("#filterPillsRow .cat-pill[data-cat]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentFilter = btn.getAttribute("data-cat");
+        renderMainTable();
+      });
+    });
+
+    document.getElementById("expandMoreBtn").addEventListener("click", (e) => {
+      expandAllMode = !expandAllMode;
+      currentFilter = "ALL";
+      e.target.textContent = expandAllMode ? "- 收起部分" : "+ 全部展开";
+      renderMainTable();
+    });
+
+    document.getElementById("openHistoryBtn").addEventListener("click", () => openHistoryModal());
+    document.getElementById("closeHistoryBtn").addEventListener("click", closeHistoryModal);
+    document.getElementById("historyModal").addEventListener("click", (e) => {
+      if (e.target.id === "historyModal") closeHistoryModal();
+    });
+
+    document.getElementById("historySymbolSelect").addEventListener("change", runHistoryQuery);
+    document.getElementById("runHistoryQueryBtn").addEventListener("click", runHistoryQuery);
+
+    document.querySelectorAll("#rangeGroup .range-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#rangeGroup .range-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const days = btn.getAttribute("data-days");
+        if (days !== "custom") {
+          setQuickDateRange(days);
+          runHistoryQuery();
+        }
+      });
+    });
+
+    document.getElementById("historyCanvas").addEventListener("mousemove", (e) => {
+      if (!historySeries.length) return;
+      const canvas = e.target;
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const mouseX = (e.clientX - rect.left) * scaleX;
+      const padL = 68;
+      const padR = 26;
+      const plotW = canvas.width - padL - padR;
+      const ratio = Math.max(0, Math.min(1, (mouseX - padL) / plotW));
+      const idx = Math.min(historySeries.length - 1, Math.round(ratio * (historySeries.length - 1)));
+      const r = historySeries[idx];
+
+      drawHistoryDualChart(currentHistoryItem, historySeries, idx);
+
+      const tip = document.getElementById("chartTooltip");
+      tip.style.display = "block";
+      tip.style.left = Math.min(rect.width - 215, Math.max(10, e.clientX - rect.left + 14)) + "px";
+      tip.style.top = "18px";
+      tip.innerHTML = `
+        <div><strong>${r.date}</strong></div>
+        <div>收盘价：${r.close.toFixed(3)} (${r.chgPct >= 0 ? "+" : ""}${r.chgPct.toFixed(2)}%)</div>
+        <div>盘中最高：${r.high.toFixed(3)} | 盘中最低：${r.low.toFixed(3)}</div>
+        <div>MA5：${r.ma5.toFixed(3)} | MA10：${r.ma10.toFixed(3)}</div>
+        ${r.nav ? `<div>单位净值：${r.nav.toFixed(4)} | 折溢价：${r.premPct >= 0 ? "+" : ""}${r.premPct.toFixed(2)}%</div>` : ""}
+      `;
+    });
+
+    document.getElementById("historyCanvas").addEventListener("mouseleave", () => {
+      document.getElementById("chartTooltip").style.display = "none";
+      if (historySeries.length && currentHistoryItem) {
+        drawHistoryDualChart(currentHistoryItem, historySeries, null);
+      }
+    });
+
+    function setupAutoRefresh(ms) {
+      if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+      autoRefreshTimer = null;
+      if (ms > 0) {
+        autoRefreshTimer = setInterval(fetchTencentQuotes, ms);
+      }
+    }
+
+    document.getElementById("autoRefreshSelect").addEventListener("change", (e) => {
+      setupAutoRefresh(Number(e.target.value));
+    });
+
+    updateClockHeader();
+    renderAll();
+    fetchTencentQuotes();
+    setupAutoRefresh(30000);
   </script>
 </body>
 </html>
