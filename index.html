@@ -505,6 +505,12 @@
       margin-bottom: 4px;
     }
 
+    .trend-action-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
     .monitor-table tbody tr.is-dragging {
       opacity: 0.45;
       background: #eff6ff !important;
@@ -1296,9 +1302,15 @@
         margin-bottom: 0;
       }
 
+      .monitor-table td:nth-child(1) .trend-action-row {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: 2px;
+      }
+
       .monitor-table td:nth-child(1) .trend-link {
         font-size: 12px;
-        margin-left: 2px;
       }
 
       /* 左侧字段名标签 */
@@ -2662,7 +2674,6 @@
           <tr class="${rowClasses}" draggable="true" data-code="${it.code}">
             <td>
               <div class="sym-header-row">
-                <span class="drag-handle" title="按住上下拖动调整排序">⠿</span>
                 <div class="sym-name">${it.name}</div>
               </div>
               <div class="sym-meta">
@@ -2674,7 +2685,10 @@
                   : `<span class="unstar-badge" data-action="toggle-star" data-code="${it.code}">☆ 加自选</span>`}
                 <span class="remove-x" title="移出列表" data-action="remove" data-code="${it.code}">×</span>
               </div>
-              <div class="trend-link" data-action="open-history" data-code="${it.code}">📈 走势</div>
+              <div class="trend-action-row">
+                <div class="trend-link" data-action="open-history" data-code="${it.code}">📈 走势</div>
+                <span class="drag-handle" title="按住上下拖动调整排序">⠿</span>
+              </div>
             </td>
             <td class="price-cell ${colorCls}" data-label="实时价">${priceText}</td>
             <td class="chg-cell ${colorCls}" data-label="价格涨跌幅">${chgText}</td>
