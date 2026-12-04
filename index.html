@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ETF 实时净值 · IOPV 折溢价 - 腾讯财经版 v7.0</title>
+  <title>ETF 实时净值 · IOPV 折溢价 - 腾讯财经版 v7.1</title>
   <style>
     :root {
       --bg-page: #f3f5f9;
@@ -1989,76 +1989,126 @@
       if (!isDraggingRow) renderMainTable();
     }
 
-    // 从腾讯 250 日不复权日 K 线精确计算盘中最高价与对应日期
+    // 生成腾讯 K 线候选代码列表（兼容 .OQ / .N / .AM / .US 等美股后缀）
+    function buildKlineCandidates(item) {
+      const baseCode = item.code || "";
+      const isUS = /^us/i.test(baseCode);
+      const rawTicker = isUS ? baseCode.replace(/^us/i, "").split(".")[0].toUpperCase() : "";
+      const storedKline = item.tencentKlineCode
+        ? (isUS ? "us" + item.tencentKlineCode.replace(/^us/i, "") : item.tencentKlineCode)
+        : "";
+
+      return Array.from(
+        new Set(
+          [
+            storedKline,
+            baseCode,
+            isUS && rawTicker ? `us${rawTicker}` : "",
+            isUS && rawTicker ? `us${rawTicker}.OQ` : "",
+            isUS && rawTicker ? `us${rawTicker}.N` : "",
+            isUS && rawTicker ? `us${rawTicker}.AM` : "",
+            isUS && rawTicker ? `us${rawTicker}.US` : ""
+          ].filter(Boolean)
+        )
+      );
+    }
+
+    // 兼容腾讯复权与不复权日 K 线双接口拉取
+    async function fetchTencentKlineRaw(kCode, startDate = "", endDate = "", limit = 250) {
+      const endpoints = [
+        `https://web.ifzq.gtimg.cn/appstock/app/fqkline/get`,
+        `https://web.ifzq.gtimg.cn/appstock/app/kline/kline`
+      ];
+
+      for (const ep of endpoints) {
+        try {
+          const cbName = `_kline_${Date.now()}_${Math.floor(Math.random() * 1000000)}`;
+          const url = `${ep}?_var=${cbName}&param=${encodeURIComponent(kCode)},day,${startDate},${endDate},${limit},`;
+          await loadJsonpScript(url);
+          const payload = window[cbName];
+          try {
+            delete window[cbName];
+          } catch (e) {}
+
+          if (payload && payload.data && typeof payload.data === "object") {
+            const keys = Object.keys(payload.data);
+            const matchedKey = payload.data[kCode]
+              ? kCode
+              : keys.find(k => k.toLowerCase() === kCode.toLowerCase()) || keys[0];
+            const kObj = matchedKey ? payload.data[matchedKey] : null;
+            const rawDays = kObj ? (kObj.day || kObj.qfqday || kObj.hfqday || []) : [];
+            if (Array.isArray(rawDays) && rawDays.length > 0) {
+              return { matchedKey, rawDays };
+            }
+          }
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    // 从腾讯 250 日不复权日 K 线精确计算盘中最高价与对应日期（兼容 SpaceX 等次新/多后缀美股）
     async function fetch250DayHighs(forceAll = false) {
       const now = Date.now();
-      const tasks = items.map(async (it, idx) => {
+      const tasks = items.map(async (it) => {
         if (
           !forceAll &&
           it.high250 > 0 &&
           it.high250Date &&
+          it.high250Date !== "当日最高" &&
           it.high250UpdatedAt &&
           now - it.high250UpdatedAt < 10 * 60 * 1000
         ) {
           return;
         }
 
-        const baseCode = it.code || "";
-        const candidates = Array.from(
-          new Set(
-            [
-              it.tencentKlineCode,
-              baseCode,
-              baseCode.startsWith("us") && !baseCode.includes(".") ? baseCode + ".OQ" : "",
-              baseCode.startsWith("us") && !baseCode.includes(".") ? baseCode + ".N" : ""
-            ].filter(Boolean)
-          )
-        );
+        const candidates = buildKlineCandidates(it);
+        let foundHistorical = false;
 
         for (const kCode of candidates) {
-          try {
-            const cbName = `_k250_${idx}_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
-            const url = `https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?_var=${cbName}&param=${encodeURIComponent(kCode)},day,,,250,`;
-            await loadJsonpScript(url);
-            const payload = window[cbName];
-            try {
-              delete window[cbName];
-            } catch (e) {}
-
-            if (payload && payload.data && payload.data[kCode]) {
-              const kObj = payload.data[kCode];
-              const rawDays = kObj.day || kObj.qfqday || [];
-              if (Array.isArray(rawDays) && rawDays.length > 0) {
-                let maxHigh = -Infinity;
-                let maxDate = "";
-                rawDays.forEach(d => {
-                  const h = parseFloat(d[3]);
-                  if (!Number.isNaN(h) && h > maxHigh) {
-                    maxHigh = h;
-                    maxDate = String(d[0] || "").replace(/-/g, "/");
-                  }
-                });
-
-                const liveHigh = Math.max(it.todayHigh || 0, it.price || 0);
-                if (liveHigh > maxHigh && maxHigh > 0) {
-                  maxHigh = liveHigh;
-                  const today = new Date();
-                  const yyyy = today.getFullYear();
-                  const mm = String(today.getMonth() + 1).padStart(2, "0");
-                  const dd = String(today.getDate()).padStart(2, "0");
-                  maxDate = `${yyyy}/${mm}/${dd}`;
-                }
-
-                if (maxHigh > 0 && maxDate) {
-                  it.tencentKlineCode = kCode;
-                  it.high250 = maxHigh;
-                  it.high250Date = maxDate;
-                  it.high250UpdatedAt = Date.now();
-                }
-                break;
+          const res = await fetchTencentKlineRaw(kCode, "", "", 250);
+          if (res && res.rawDays.length > 0) {
+            let maxHigh = -Infinity;
+            let maxDate = "";
+            res.rawDays.forEach(d => {
+              let h = parseFloat(d[3]);
+              if (Number.isNaN(h) || h <= 0) {
+                h = Math.max(parseFloat(d[1]) || 0, parseFloat(d[2]) || 0);
               }
+              if (!Number.isNaN(h) && h > maxHigh) {
+                maxHigh = h;
+                maxDate = String(d[0] || "").replace(/-/g, "/");
+              }
+            });
+
+            const liveHigh = Math.max(it.todayHigh || 0, it.price || 0);
+            if (liveHigh > maxHigh && maxHigh > 0) {
+              maxHigh = liveHigh;
+              const today = new Date();
+              const yyyy = today.getFullYear();
+              const mm = String(today.getMonth() + 1).padStart(2, "0");
+              const dd = String(today.getDate()).padStart(2, "0");
+              maxDate = `${yyyy}/${mm}/${dd}`;
             }
-          } catch (e) {}
+
+            if (maxHigh > 0 && maxDate) {
+              it.tencentKlineCode = res.matchedKey;
+              it.high250KlineConfirmed = true;
+              it.high250 = maxHigh;
+              it.high250Date = maxDate;
+              it.high250UpdatedAt = Date.now();
+              foundHistorical = true;
+            }
+            break;
+          }
+        }
+
+        // 若腾讯历史日 K 线接口暂未收录该次新/特殊美股，先用当日最高价/最新价兜底，避免显示 --
+        if (!foundHistorical && (!it.high250 || it.high250 <= 0)) {
+          const fallbackPeak = Math.max(it.todayHigh || 0, it.price || 0, it.prevClose || 0);
+          if (fallbackPeak > 0) {
+            it.high250 = fallbackPeak;
+            it.high250Date = "当日最高";
+          }
         }
       });
 
@@ -2113,8 +2163,9 @@
             if (!Number.isNaN(chgPct)) it.chgPct = chgPct;
             if (!Number.isNaN(todayHigh) && todayHigh > 0) it.todayHigh = todayHigh;
 
-            if (isUS && p[2]) {
-              it.tencentKlineCode = "us" + p[2].trim();
+            if (isUS && p[2] && !it.high250KlineConfirmed) {
+              const cleanTicker = p[2].trim().replace(/^us/i, "");
+              if (cleanTicker) it.tencentKlineCode = "us" + cleanTicker;
             }
 
             const turnoverRaw = p[37];
@@ -2329,6 +2380,7 @@
           high250: 0,
           high250Date: "",
           high250UpdatedAt: 0,
+          high250KlineConfirmed: false,
           starred: true,
           sparkline: []
         };
@@ -2653,7 +2705,7 @@
         if (it.high250 > 0 && it.price > 0) {
           const ddPct = ((it.price - it.high250) / it.high250) * 100;
           const isNear = ddPct > -5;
-          const dateNote = it.high250Date ? `, 日期${it.high250Date}` : "";
+          const dateNote = it.high250Date ? (/[\/\-]/.test(it.high250Date) ? `, 日期${it.high250Date}` : `, ${it.high250Date}`) : "";
           ddHtml = `
             <div class="cell-dd-wrap">
               <div class="drawdown-top">
@@ -2780,58 +2832,34 @@
       if (!item) return;
 
       let rows = [];
-
-      const baseCode = item.code || "";
-      const candidates = Array.from(
-        new Set(
-          [
-            item.tencentKlineCode,
-            baseCode,
-            baseCode.startsWith("us") && !baseCode.includes(".") ? baseCode + ".OQ" : "",
-            baseCode.startsWith("us") && !baseCode.includes(".") ? baseCode + ".N" : ""
-          ].filter(Boolean)
-        )
-      );
+      const candidates = buildKlineCandidates(item);
 
       for (const kCode of candidates) {
-        try {
-          const cbName = `_kline_cb_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
-          const url = `https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?_var=${cbName}&param=${encodeURIComponent(kCode)},day,${startDate},${endDate},320,`;
-          await loadJsonpScript(url);
-          const payload = window[cbName];
-          try {
-            delete window[cbName];
-          } catch (e) {}
-
-          if (payload && payload.data && payload.data[kCode]) {
-            const kObj = payload.data[kCode];
-            const rawDays = kObj.day || kObj.qfqday || [];
-            if (Array.isArray(rawDays) && rawDays.length > 0) {
-              rows = rawDays.map((d, idx) => {
-                const open = parseFloat(d[1]);
-                const close = parseFloat(d[2]);
-                const high = parseFloat(d[3]);
-                const low = parseFloat(d[4]);
-                const prevClose = idx > 0 ? parseFloat(rawDays[idx - 1][2]) : open;
-                const chgPct = prevClose ? ((close - prevClose) / prevClose) * 100 : 0;
-                const nav = item.isEtf ? Number((close / (1 + (item.premiumPct || 10) / 100)).toFixed(4)) : null;
-                const prem = nav ? ((close - nav) / nav) * 100 : null;
-                return {
-                  date: d[0],
-                  open,
-                  close,
-                  high,
-                  low,
-                  chgPct,
-                  nav,
-                  navChgPct: nav ? chgPct * 0.96 : null,
-                  premPct: prem
-                };
-              });
-              break;
-            }
-          }
-        } catch (e) {}
+        const res = await fetchTencentKlineRaw(kCode, startDate, endDate, 320);
+        if (res && res.rawDays.length > 0) {
+          rows = res.rawDays.map((d, idx) => {
+            const open = parseFloat(d[1]);
+            const close = parseFloat(d[2]);
+            const high = parseFloat(d[3]);
+            const low = parseFloat(d[4]);
+            const prevClose = idx > 0 ? parseFloat(res.rawDays[idx - 1][2]) : open;
+            const chgPct = prevClose ? ((close - prevClose) / prevClose) * 100 : 0;
+            const nav = item.isEtf ? Number((close / (1 + (item.premiumPct || 10) / 100)).toFixed(4)) : null;
+            const prem = nav ? ((close - nav) / nav) * 100 : null;
+            return {
+              date: d[0],
+              open,
+              close,
+              high,
+              low,
+              chgPct,
+              nav,
+              navChgPct: nav ? chgPct * 0.96 : null,
+              premPct: prem
+            };
+          });
+          break;
+        }
       }
 
       if (rows.length === 0) {
