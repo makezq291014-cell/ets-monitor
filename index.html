@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ETF 实时净值 · IOPV 折溢价 - 腾讯财经版 v7.3</title>
+  <title>ETF 实时净值 · IOPV 折溢价 - 腾讯财经版 v7.4</title>
   <style>
     :root {
       --bg-page: #f3f5f9;
@@ -2333,7 +2333,7 @@
               <label for="rangeStartPrice">起始价格</label>
               <div class="currency-input-box">
                 <span class="currency-prefix" id="rangeCurrencyPrefix1">¥</span>
-                <input type="number" id="rangeStartPrice" step="any" value="1.8986" placeholder="0.0000" />
+                <input type="number" id="rangeStartPrice" step="any" value="" placeholder="请输入起始价格" />
               </div>
             </div>
             <button type="button" class="swap-price-btn" id="swapRangePricesBtn" title="互换起始与目标价格">⇄</button>
@@ -2341,7 +2341,7 @@
               <label for="rangeEndPrice">目标价格</label>
               <div class="currency-input-box">
                 <span class="currency-prefix" id="rangeCurrencyPrefix2">¥</span>
-                <input type="number" id="rangeEndPrice" step="any" value="1.9427" placeholder="0.0000" />
+                <input type="number" id="rangeEndPrice" step="any" value="" placeholder="请输入目标价格" />
               </div>
             </div>
           </div>
@@ -2403,7 +2403,7 @@
             <div class="trade-form-row" id="buyHoldCostRow">
               <span class="trade-row-label">持仓成本价(元):</span>
               <div class="trade-row-control">
-                <input type="number" id="buyHoldCost" class="trade-num-input" step="any" value="208.84" />
+                <input type="number" id="buyHoldCost" class="trade-num-input" step="any" value="" placeholder="请输入持仓成本价" />
               </div>
             </div>
 
@@ -2411,7 +2411,7 @@
               <span class="trade-row-label">持仓数量(股):</span>
               <div class="trade-row-control">
                 <button type="button" class="stepper-btn" data-step-target="buyHoldShares" data-step="-1">−</button>
-                <input type="number" id="buyHoldShares" class="trade-num-input centered" step="any" value="45.6" />
+                <input type="number" id="buyHoldShares" class="trade-num-input centered" step="any" value="" placeholder="0" />
                 <button type="button" class="stepper-btn" data-step-target="buyHoldShares" data-step="1">+</button>
               </div>
             </div>
@@ -2419,7 +2419,7 @@
             <div class="trade-form-row">
               <span class="trade-row-label" id="buyPriceLabel">补仓买入价(元):</span>
               <div class="trade-row-control">
-                <input type="number" id="buyPrice" class="trade-num-input" step="any" value="130" />
+                <input type="number" id="buyPrice" class="trade-num-input" step="any" value="" placeholder="请输入买入价" />
               </div>
             </div>
 
@@ -2427,7 +2427,7 @@
               <span class="trade-row-label" id="buySharesLabel">补仓买入数量(股):</span>
               <div class="trade-row-control">
                 <button type="button" class="stepper-btn" data-step-target="buyShares" data-step="-1">−</button>
-                <input type="number" id="buyShares" class="trade-num-input centered" step="any" value="29" />
+                <input type="number" id="buyShares" class="trade-num-input centered" step="any" value="" placeholder="0" />
                 <button type="button" class="stepper-btn" data-step-target="buyShares" data-step="1">+</button>
               </div>
             </div>
@@ -2435,7 +2435,7 @@
             <div class="trade-form-row">
               <span class="trade-row-label">佣金费率(万分之):</span>
               <div class="trade-row-control">
-                <input type="number" id="buyCommRate" class="trade-num-input" step="any" min="0" value="0" />
+                <input type="number" id="buyCommRate" class="trade-num-input" step="any" min="0" value="" placeholder="0" />
               </div>
             </div>
           </div>
@@ -2490,7 +2490,7 @@
             <div class="trade-form-row">
               <span class="trade-row-label">持仓成本价(元):</span>
               <div class="trade-row-control">
-                <input type="number" id="sellHoldCost" class="trade-num-input" step="any" value="349.56" />
+                <input type="number" id="sellHoldCost" class="trade-num-input" step="any" value="" placeholder="请输入持仓成本价" />
               </div>
             </div>
 
@@ -2498,7 +2498,7 @@
               <span class="trade-row-label">持仓数量(股):</span>
               <div class="trade-row-control">
                 <button type="button" class="stepper-btn" data-step-target="sellHoldShares" data-step="-1">−</button>
-                <input type="number" id="sellHoldShares" class="trade-num-input centered" step="any" value="35" />
+                <input type="number" id="sellHoldShares" class="trade-num-input centered" step="any" value="" placeholder="0" />
                 <button type="button" class="stepper-btn" data-step-target="sellHoldShares" data-step="1">+</button>
               </div>
             </div>
@@ -2506,7 +2506,7 @@
             <div class="trade-form-row">
               <span class="trade-row-label">减仓卖出价(元):</span>
               <div class="trade-row-control">
-                <input type="number" id="sellPrice" class="trade-num-input" step="any" value="346" />
+                <input type="number" id="sellPrice" class="trade-num-input" step="any" value="" placeholder="请输入卖出价" />
               </div>
             </div>
 
@@ -2514,7 +2514,7 @@
               <span class="trade-row-label">减仓卖出数量(股):</span>
               <div class="trade-row-control">
                 <button type="button" class="stepper-btn" data-step-target="sellShares" data-step="-1">−</button>
-                <input type="number" id="sellShares" class="trade-num-input centered" step="any" value="12" />
+                <input type="number" id="sellShares" class="trade-num-input centered" step="any" value="" placeholder="0" />
                 <button type="button" class="stepper-btn" data-step-target="sellShares" data-step="1">+</button>
               </div>
             </div>
@@ -2522,7 +2522,7 @@
             <div class="trade-form-row">
               <span class="trade-row-label">佣金费率(万分之):</span>
               <div class="trade-row-control">
-                <input type="number" id="sellCommRate" class="trade-num-input" step="any" min="0" value="0" />
+                <input type="number" id="sellCommRate" class="trade-num-input" step="any" min="0" value="" placeholder="0" />
               </div>
             </div>
           </div>
@@ -3389,7 +3389,7 @@
       } else if (remainShares === 0) {
         remainSharesEl.textContent = "0股";
         remainCostEl.textContent = "--";
-        costNoteEl.textContent = "已全部清仓";
+        costNoteEl.textContent = (holdShares === 0 && sellShares === 0) ? "请输入持仓与卖出数量" : "已全部清仓";
       } else {
         const remainCost = (holdCost * holdShares - netProceeds) / remainShares;
         remainSharesEl.textContent = formatShareQty(remainShares);
