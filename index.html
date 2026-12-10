@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ETF 实时净值 · IOPV 折溢价 - 腾讯财经版 v7.1</title>
+  <title>ETF 实时净值 · IOPV 折溢价 - 腾讯财经版 v7.2</title>
   <style>
     :root {
       --bg-page: #f3f5f9;
@@ -732,6 +732,611 @@
       color: #16a34a;
     }
 
+    
+    /* 交易计算器按钮与弹窗样式 */
+    .btn-calc {
+      border-color: #c7d2fe;
+      color: var(--indigo);
+      background: #ffffff;
+    }
+
+    .btn-calc:hover {
+      background: var(--indigo-bg);
+    }
+
+    .calc-dialog {
+      width: 100%;
+      max-width: 680px;
+      max-height: 92vh;
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .calc-quickbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+    }
+
+    .calc-quickbar-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #4b5563;
+      white-space: nowrap;
+    }
+
+    .calc-sym-select {
+      flex: 1 1 180px;
+      min-width: 160px;
+      height: 32px;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 0 8px;
+      background: #ffffff;
+      font-size: 12.5px;
+      color: #111827;
+    }
+
+    .calc-quick-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .calc-mini-btn {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      color: #2563eb;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.12s ease;
+    }
+
+    .calc-mini-btn:hover {
+      background: #dbeafe;
+    }
+
+    .calc-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: #f1f5f9;
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+      margin-bottom: 16px;
+    }
+
+    .calc-tab-btn {
+      height: 36px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: #4b5563;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .calc-tab-btn:hover {
+      color: #111827;
+    }
+
+    .calc-tab-btn.active {
+      background: #ffffff;
+      color: var(--blue);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
+
+    .calc-panel {
+      display: none;
+    }
+
+    .calc-panel.active {
+      display: block;
+    }
+
+    /* Tab 1: 区间涨跌幅计算样式 */
+    .range-calc-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .range-calc-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: #dbeafe;
+      color: #2563eb;
+      font-weight: 700;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .range-calc-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .range-calc-sub {
+      font-size: 12.5px;
+      color: #6b7280;
+      margin-bottom: 14px;
+    }
+
+    .range-inputs-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: end;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .range-input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .range-input-group label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #374151;
+    }
+
+    .currency-input-box {
+      display: flex;
+      align-items: center;
+      height: 44px;
+      background: #f8fafc;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 0 12px;
+      transition: all 0.15s ease;
+    }
+
+    .currency-input-box:focus-within {
+      background: #ffffff;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+
+    .currency-prefix {
+      color: #9ca3af;
+      font-size: 14px;
+      font-weight: 600;
+      margin-right: 6px;
+      user-select: none;
+    }
+
+    .currency-input-box input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-size: 16px;
+      font-weight: 700;
+      color: #111827;
+      outline: none;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .swap-price-btn {
+      height: 44px;
+      width: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: #4b5563;
+      font-size: 15px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+
+    .swap-price-btn:hover {
+      background: #eff6ff;
+      color: var(--blue);
+      border-color: #93c5fd;
+    }
+
+    .btn-calc-primary {
+      width: 100%;
+      height: 44px;
+      border: none;
+      border-radius: 10px;
+      background: #1d4ed8;
+      color: #ffffff;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.5px;
+      box-shadow: 0 4px 12px rgba(29, 78, 216, 0.22);
+      transition: background 0.15s ease, transform 0.08s ease;
+      margin-bottom: 16px;
+    }
+
+    .btn-calc-primary:hover {
+      background: #1e40af;
+    }
+
+    .btn-calc-primary:active {
+      transform: scale(0.99);
+    }
+
+    .range-dir-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+      color: var(--red);
+    }
+
+    .range-dir-badge.down {
+      border-color: #bbf7d0;
+      background: #f0fdf4;
+      color: var(--green);
+    }
+
+    .range-dir-badge.flat {
+      border-color: #e5e7eb;
+      background: #f9fafb;
+      color: #4b5563;
+    }
+
+    .range-metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .range-metric-card {
+      background: #f8fafc;
+      border: 1px solid #f1f5f9;
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+
+    .range-metric-label {
+      font-size: 12px;
+      color: #6b7280;
+      margin-bottom: 6px;
+    }
+
+    .range-metric-val {
+      font-size: 22px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.3px;
+    }
+
+    .range-bar-section {
+      margin-bottom: 14px;
+    }
+
+    .range-bar-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #4b5563;
+      margin-bottom: 6px;
+    }
+
+    .range-bar-track {
+      width: 100%;
+      height: 8px;
+      background: #e5e7eb;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .range-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--red);
+      width: 4%;
+      transition: width 0.25s ease, background-color 0.2s ease;
+    }
+
+    .range-bar-fill.down {
+      background: var(--green);
+    }
+
+    .range-summary-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 12.5px;
+      color: #374151;
+      line-height: 1.5;
+    }
+
+    .range-summary-icon {
+      color: #2563eb;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    /* Tab 2 & 3: 股票补仓减仓计算器样式 */
+    .fee-preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .fee-preset-label {
+      font-size: 12px;
+      color: #6b7280;
+      margin-right: 2px;
+    }
+
+    .fee-preset-pill {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: #4b5563;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .fee-preset-pill.active {
+      background: #eff6ff;
+      border-color: #2563eb;
+      color: #2563eb;
+      font-weight: 600;
+    }
+
+    .trade-form-list {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px 14px;
+      margin-bottom: 14px;
+    }
+
+    .trade-form-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid #eef2f6;
+    }
+
+    .trade-form-row:last-child {
+      border-bottom: none;
+    }
+
+    .trade-form-row.hidden-row {
+      display: none;
+    }
+
+    .trade-row-label {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #1f2937;
+      white-space: nowrap;
+      min-width: 125px;
+    }
+
+    .trade-row-control {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: 340px;
+    }
+
+    .trade-num-input {
+      width: 100%;
+      height: 38px;
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 0 12px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #111827;
+      outline: none;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .trade-num-input:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+
+    .trade-num-input.centered {
+      text-align: center;
+    }
+
+    .stepper-btn {
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: #374151;
+      font-size: 18px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      transition: all 0.12s ease;
+    }
+
+    .stepper-btn:hover {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: var(--blue);
+    }
+
+    .stepper-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* 开关控件 (是否有持仓) */
+    .switch-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .ios-switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 28px;
+    }
+
+    .ios-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .ios-slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #cbd5e1;
+      border-radius: 999px;
+      transition: 0.2s;
+    }
+
+    .ios-slider::before {
+      position: absolute;
+      content: "";
+      height: 22px;
+      width: 22px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+      transition: 0.2s;
+    }
+
+    .ios-switch input:checked + .ios-slider {
+      background-color: #2563eb;
+    }
+
+    .ios-switch input:checked + .ios-slider::before {
+      transform: translateX(20px);
+    }
+
+    .switch-status-text {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #1f2937;
+    }
+
+    /* 交易计算结果卡片 */
+    .trade-result-card {
+      background: #ffffff;
+      border: 1px solid #dbeafe;
+      border-radius: 14px;
+      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.06);
+      padding: 4px 16px;
+    }
+
+    .trade-res-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .trade-res-row:last-child {
+      border-bottom: none;
+    }
+
+    .trade-res-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #1f2937;
+    }
+
+    .help-tip-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: help;
+      position: relative;
+    }
+
+    .trade-res-val {
+      font-size: 16px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .trade-res-sub {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: #6b7280;
+      margin-top: 1px;
+    }
+
     /* 历史区间查询弹窗 */
     .modal-backdrop {
       position: fixed;
@@ -1155,8 +1760,24 @@
         font-size: 12px;
       }
 
-      #openHistoryBtn {
-        grid-column: 1 / -1;
+      .calc-dialog {
+        max-height: 94vh;
+        border-radius: 14px;
+      }
+
+      .range-inputs-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+
+      .swap-price-btn {
+        width: 100%;
+        height: 32px;
+      }
+
+      .trade-row-label {
+        min-width: 108px;
+        font-size: 13px;
       }
 
       .toolbar-right {
@@ -1515,6 +2136,7 @@
         <button type="button" class="btn" id="myWatchlistBtn">⭐ 我的自选</button>
         <button type="button" class="btn" id="clearWatchlistBtn">🗑 清空自选</button>
         <button type="button" class="btn btn-history" id="openHistoryBtn">📈 历史区间查询</button>
+        <button type="button" class="btn btn-calc" id="openCalcBtn">🧮 交易计算器</button>
       </div>
       <div class="toolbar-right">
         <span>自动刷新</span>
@@ -1661,6 +2283,291 @@
             </thead>
             <tbody id="historyTableBody"></tbody>
           </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- 交易与区间涨跌幅计算器弹窗 -->
+  <div class="modal-backdrop" id="calcModal">
+    <div class="calc-dialog">
+      <div class="modal-header">
+        <h2>🧮 交易与涨跌幅计算器</h2>
+        <button type="button" class="modal-close" id="closeCalcBtn">×</button>
+      </div>
+      <div class="modal-body">
+        <!-- 标的快捷带入栏 -->
+        <div class="calc-quickbar">
+          <span class="calc-quickbar-label">带入标的：</span>
+          <select id="calcSymbolSelect" class="calc-sym-select"></select>
+          <div class="calc-quick-btns">
+            <button type="button" class="calc-mini-btn" id="fillCurrentPriceBtn">填入现价</button>
+            <button type="button" class="calc-mini-btn" id="fillPrevToCurBtn">昨收→现价</button>
+            <button type="button" class="calc-mini-btn" id="fillHighToCurBtn">250高→现价</button>
+          </div>
+        </div>
+
+        <!-- 3个核心功能切换选项卡 -->
+        <div class="calc-tabs" id="calcTabsBar">
+          <button type="button" class="calc-tab-btn active" data-tab="range">📊 区间涨跌幅</button>
+          <button type="button" class="calc-tab-btn" data-tab="buy">📥 买入/补仓</button>
+          <button type="button" class="calc-tab-btn" data-tab="sell">📤 卖出/减仓</button>
+        </div>
+
+        <!-- 面板 1：区间涨跌幅计算 -->
+        <div class="calc-panel active" id="calcPanel-range">
+          <div class="range-calc-head">
+            <span class="range-calc-badge">1</span>
+            <span class="range-calc-title">区间涨跌幅计算</span>
+          </div>
+          <div class="range-calc-sub">输入起始价格和目标（结束）价格，自动计算涨跌金额与涨跌幅百分比</div>
+
+          <div class="range-inputs-grid">
+            <div class="range-input-group">
+              <label for="rangeStartPrice">起始价格</label>
+              <div class="currency-input-box">
+                <span class="currency-prefix" id="rangeCurrencyPrefix1">¥</span>
+                <input type="number" id="rangeStartPrice" step="any" value="1.8986" placeholder="0.0000" />
+              </div>
+            </div>
+            <button type="button" class="swap-price-btn" id="swapRangePricesBtn" title="互换起始与目标价格">⇄</button>
+            <div class="range-input-group">
+              <label for="rangeEndPrice">目标价格</label>
+              <div class="currency-input-box">
+                <span class="currency-prefix" id="rangeCurrencyPrefix2">¥</span>
+                <input type="number" id="rangeEndPrice" step="any" value="1.9427" placeholder="0.0000" />
+              </div>
+            </div>
+          </div>
+
+          <button type="button" class="btn-calc-primary" id="runRangeCalcBtn">开始计算</button>
+
+          <div class="range-dir-badge" id="rangeDirBadge">📈 上涨</div>
+
+          <div class="range-metrics-grid">
+            <div class="range-metric-card">
+              <div class="range-metric-label">绝对涨跌额</div>
+              <div class="range-metric-val c-up" id="rangeAbsDiff">+0.0441</div>
+            </div>
+            <div class="range-metric-card">
+              <div class="range-metric-label">涨跌幅</div>
+              <div class="range-metric-val c-up" id="rangePctDiff">+2.32%</div>
+            </div>
+          </div>
+
+          <div class="range-bar-section">
+            <div class="range-bar-header">
+              <span id="rangeBarLabel">上涨幅度</span>
+              <strong id="rangeBarPctText">+2.32%</strong>
+            </div>
+            <div class="range-bar-track">
+              <div class="range-bar-fill" id="rangeBarFill" style="width: 4%;"></div>
+            </div>
+          </div>
+
+          <div class="range-summary-banner">
+            <span class="range-summary-icon">ⓘ</span>
+            <span id="rangeSummaryText">价格从 1.8986 上涨至 1.9427，绝对上涨金额 0.0441，涨幅为 2.32%。</span>
+          </div>
+        </div>
+
+        <!-- 面板 2：买入/补仓计算 -->
+        <div class="calc-panel" id="calcPanel-buy">
+          <div class="fee-preset-bar" data-preset-group="buy">
+            <span class="fee-preset-label">税费规则：</span>
+            <button type="button" class="fee-preset-pill active" data-rule="ashare">A股(最低5元+过户费)</button>
+            <button type="button" class="fee-preset-pill" data-rule="etf">场内ETF(最低5元·免过户)</button>
+            <button type="button" class="fee-preset-pill" data-rule="us">美股/免5(无最低5元)</button>
+          </div>
+
+          <div class="trade-form-list">
+            <div class="trade-form-row">
+              <span class="trade-row-label">是否有持仓:</span>
+              <div class="trade-row-control">
+                <div class="switch-wrap">
+                  <label class="ios-switch">
+                    <input type="checkbox" id="buyHasPositionToggle" checked />
+                    <span class="ios-slider"></span>
+                  </label>
+                  <span class="switch-status-text" id="buyHasPositionText">有持仓</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="trade-form-row" id="buyHoldCostRow">
+              <span class="trade-row-label">持仓成本价(元):</span>
+              <div class="trade-row-control">
+                <input type="number" id="buyHoldCost" class="trade-num-input" step="any" value="208.84" />
+              </div>
+            </div>
+
+            <div class="trade-form-row" id="buyHoldSharesRow">
+              <span class="trade-row-label">持仓数量(股):</span>
+              <div class="trade-row-control">
+                <button type="button" class="stepper-btn" data-step-target="buyHoldShares" data-step="-1">−</button>
+                <input type="number" id="buyHoldShares" class="trade-num-input centered" step="any" value="45.6" />
+                <button type="button" class="stepper-btn" data-step-target="buyHoldShares" data-step="1">+</button>
+              </div>
+            </div>
+
+            <div class="trade-form-row">
+              <span class="trade-row-label" id="buyPriceLabel">补仓买入价(元):</span>
+              <div class="trade-row-control">
+                <input type="number" id="buyPrice" class="trade-num-input" step="any" value="130" />
+              </div>
+            </div>
+
+            <div class="trade-form-row">
+              <span class="trade-row-label" id="buySharesLabel">补仓买入数量(股):</span>
+              <div class="trade-row-control">
+                <button type="button" class="stepper-btn" data-step-target="buyShares" data-step="-1">−</button>
+                <input type="number" id="buyShares" class="trade-num-input centered" step="any" value="29" />
+                <button type="button" class="stepper-btn" data-step-target="buyShares" data-step="1">+</button>
+              </div>
+            </div>
+
+            <div class="trade-form-row">
+              <span class="trade-row-label">佣金费率(万分之):</span>
+              <div class="trade-row-control">
+                <input type="number" id="buyCommRate" class="trade-num-input" step="any" min="0" value="0" />
+              </div>
+            </div>
+          </div>
+
+          <div class="trade-result-card">
+            <div class="trade-res-row">
+              <span class="trade-res-label">买入成交金额:</span>
+              <span class="trade-res-val c-up" id="buyResAmount">3770.00元</span>
+            </div>
+            <div class="trade-res-row">
+              <span class="trade-res-label">
+                佣金合计
+                <span class="help-tip-dot" title="按成交金额×万分之费率计算；A股/ETF默认单笔最低5元（切换至美股/免5模式可取消最低5元限制）">?</span>:
+              </span>
+              <span class="trade-res-val c-up" id="buyResComm">5.00元</span>
+            </div>
+            <div class="trade-res-row">
+              <span class="trade-res-label">
+                过户费
+                <span class="help-tip-dot" title="A股股票按成交金额的0.01‰（万分之0.1）双向收取；场内ETF与美股免收">?</span>:
+              </span>
+              <span class="trade-res-val c-up" id="buyResTransfer">0.04元</span>
+            </div>
+            <div class="trade-res-row">
+              <span class="trade-res-label">实付金额:</span>
+              <span class="trade-res-val c-up" id="buyResTotalPay">3775.04元</span>
+            </div>
+            <div class="trade-res-row">
+              <span class="trade-res-label" id="buyResSharesLabel">补仓后持仓数量:</span>
+              <span class="trade-res-val c-up" id="buyResTotalShares">74.6股</span>
+            </div>
+            <div class="trade-res-row">
+              <span class="trade-res-label" id="buyResAvgCostLabel">补仓后成本价:</span>
+              <div class="trade-res-val c-up">
+                <span id="buyResAvgCost">178.19元</span>
+                <span class="trade-res-sub" id="buyResBreakevenSub">含税费摊薄成本: 178.26元</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 面板 3：卖出/减仓计算 -->
+        <div class="calc-panel" id="calcPanel-sell">
+          <div class="fee-preset-bar" data-preset-group="sell">
+            <span class="fee-preset-label">税费规则：</span>
+            <button type="button" class="fee-preset-pill active" data-rule="ashare">A股(含印花税0.5‰+过户费)</button>
+            <button type="button" class="fee-preset-pill" data-rule="etf">场内ETF(免印花税/过户费)</button>
+            <button type="button" class="fee-preset-pill" data-rule="us">美股/免5(免印花税/无最低5元)</button>
+          </div>
+
+          <div class="trade-form-list">
+            <div class="trade-form-row">
+              <span class="trade-row-label">持仓成本价(元):</span>
+              <div class="trade-row-control">
+                <input type="number" id="sellHoldCost" class="trade-num-input" step="any" value="349.56" />
+              </div>
+            </div>
+
+            <div class="trade-form-row">
+              <span class="trade-row-label">持仓数量(股):</span>
+              <div class="trade-row-control">
+                <button type="button" class="stepper-btn" data-step-target="sellHoldShares" data-step="-1">−</button>
+                <input type="number" id="sellHoldShares" class="trade-num-input centered" step="any" value="35" />
+                <button type="button" class="stepper-btn" data-step-target="sellHoldShares" data-step="1">+</button>
+              </div>
+            </div>
+
+            <div class="trade-form-row">
+              <span class="trade-row-label">减仓卖出价(元):</span>
+              <div class="trade-row-control">
+                <input type="number" id="sellPrice" class="trade-num-input" step="any" value="346" />
+              </div>
+            </div>
+
+            <div class="trade-form-row">
+              <span class="trade-row-label">减仓卖出数量(股):</span>
+              <div class="trade-row-control">
+                <button type="button" class="stepper-btn" data-step-target="sellShares" data-step="-1">−</button>
+                <input type="number" id="sellShares" class="trade-num-input centered" step="any" value="12" />
+                <button type="button" class="stepper-btn" data-step-target="sellShares" data-step="1">+</button>
+              </div>
+            </div>
+
+            <div class="trade-form-row">
+              <span class="trade-row-label">佣金费率(万分之):</span>
+              <div class="trade-row-control">
+                <input type="number" id="sellCommRate" class="trade-num-input" step="any" min="0" value="0" />
+              </div>
+            </div>
+          </div>
+
+          <div class="trade-result-card">
+            <div class="trade-res-row">
+              <span class="trade-res-label">卖出成交金额:</span>
+              <span class="trade-res-val c-up" id="sellResAmount">4152.00元</span>
+            </div>
+            <div class="trade-res-row">
+              <span class="trade-res-label">
+                佣金合计
+                <span class="help-tip-dot" title="按成交金额×万分之费率计算；A股/ETF默认单笔最低5元（切换至美股/免5模式可取消最低5元限制）">?</span>:
+              </span>
+              <span class="trade-res-val c-up" id="sellResComm">5.00元</span>
+            </div>
+            <div class="trade-res-row">
+              <span class="trade-res-label">
+                印花税
+                <span class="help-tip-dot" title="A股股票卖出单边征收成交金额的0.5‰（千分之0.5）；场内ETF与美股免收">?</span>:
+              </span>
+              <span class="trade-res-val c-up" id="sellResStamp">2.08元</span>
+            </div>
+            <div class="trade-res-row">
+              <span class="trade-res-label">
+                过户费
+                <span class="help-tip-dot" title="A股股票按成交金额的0.01‰（万分之0.1）双向收取；场内ETF与美股免收">?</span>:
+              </span>
+              <span class="trade-res-val c-up" id="sellResTransfer">0.04元</span>
+            </div>
+            <div class="trade-res-row">
+              <span class="trade-res-label">实收金额:</span>
+              <span class="trade-res-val c-up" id="sellResNetProceeds">4144.88元</span>
+            </div>
+            <div class="trade-res-row">
+              <span class="trade-res-label">减仓盈亏:</span>
+              <span class="trade-res-val c-down" id="sellResPnl">-49.84元</span>
+            </div>
+            <div class="trade-res-row">
+              <span class="trade-res-label">减仓后持仓数量:</span>
+              <span class="trade-res-val c-up" id="sellResRemainShares">23股</span>
+            </div>
+            <div class="trade-res-row">
+              <span class="trade-res-label">减仓后成本价:</span>
+              <div class="trade-res-val c-up">
+                <span id="sellResRemainCost">351.73元</span>
+                <span class="trade-res-sub" id="sellResCostNote">已计入本次卖出税费摊薄</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -2207,7 +3114,396 @@
         saveItems();
       } catch (err) {}
 
-      updateClockHeader();
+  
+    // =========================================================================
+    // 7. 交易与区间涨跌幅计算器（区间涨跌幅 / 买入补仓 / 卖出减仓）
+    // =========================================================================
+    let currentCalcTab = "range";
+    let buyFeeRule = "ashare";
+    let sellFeeRule = "ashare";
+
+    function formatShareQty(val) {
+      if (!Number.isFinite(val)) return "0股";
+      const rounded = Math.round(val * 10000) / 10000;
+      return `${rounded}股`;
+    }
+
+    function formatPriceDynamic(val) {
+      if (!Number.isFinite(val)) return "0.00";
+      const abs = Math.abs(val);
+      if (abs > 0 && abs < 10) return val.toFixed(4).replace(/\.?0+$/, (m) => (m.length > 2 ? ".00" : m));
+      return val.toFixed(2);
+    }
+
+    function populateCalcSymbolSelect(preselectCode) {
+      const sel = document.getElementById("calcSymbolSelect");
+      if (!sel) return;
+      sel.innerHTML = items.map(it => {
+        const dec = it.isEtf ? 3 : 2;
+        const pStr = it.price > 0 ? ` (${it.price.toFixed(dec)})` : "";
+        return `<option value="${it.code}">${it.name} · ${it.code}${pStr}</option>`;
+      }).join("");
+      if (preselectCode && items.some(x => x.code === preselectCode)) {
+        sel.value = preselectCode;
+      }
+    }
+
+    function applyFeeRuleForSymbol(item) {
+      if (!item) return;
+      let rule = "ashare";
+      if (item.market === "美" || item.code.startsWith("us")) {
+        rule = "us";
+      } else if (item.isEtf) {
+        rule = "etf";
+      }
+      setFeeRule("buy", rule);
+      setFeeRule("sell", rule);
+
+      const isUS = rule === "us";
+      document.getElementById("rangeCurrencyPrefix1").textContent = isUS ? "$" : "¥";
+      document.getElementById("rangeCurrencyPrefix2").textContent = isUS ? "$" : "¥";
+    }
+
+    function openCalcModal(code, defaultTab = null) {
+      populateCalcSymbolSelect(code || (items[0] && items[0].code));
+      if (defaultTab) switchCalcTab(defaultTab);
+
+      if (code) {
+        const it = items.find(x => x.code === code);
+        if (it && it.price > 0) {
+          applyFeeRuleForSymbol(it);
+          const dec = it.isEtf ? 3 : 2;
+          const curStr = it.price.toFixed(dec);
+          document.getElementById("buyPrice").value = curStr;
+          document.getElementById("sellPrice").value = curStr;
+          if (it.prevClose > 0) {
+            document.getElementById("rangeStartPrice").value = it.prevClose.toFixed(dec);
+            document.getElementById("rangeEndPrice").value = curStr;
+          } else {
+            document.getElementById("rangeEndPrice").value = curStr;
+          }
+        }
+      }
+
+      document.getElementById("calcModal").classList.add("show");
+      calculateRangeChange();
+      calculateBuyTrade();
+      calculateSellTrade();
+    }
+
+    function closeCalcModal() {
+      document.getElementById("calcModal").classList.remove("show");
+    }
+
+    function switchCalcTab(tabName) {
+      currentCalcTab = tabName;
+      document.querySelectorAll("#calcTabsBar .calc-tab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-tab") === tabName);
+      });
+      document.querySelectorAll("#calcModal .calc-panel").forEach(panel => {
+        panel.classList.toggle("active", panel.id === `calcPanel-${tabName}`);
+      });
+    }
+
+    function setFeeRule(side, rule) {
+      if (side === "buy") buyFeeRule = rule;
+      if (side === "sell") sellFeeRule = rule;
+      document.querySelectorAll(`.fee-preset-bar[data-preset-group="${side}"] .fee-preset-pill`).forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-rule") === rule);
+      });
+    }
+
+    // 1) 区间涨跌幅计算
+    function calculateRangeChange(showFeedback = false) {
+      const startVal = parseFloat(document.getElementById("rangeStartPrice").value);
+      const endVal = parseFloat(document.getElementById("rangeEndPrice").value);
+
+      const badgeEl = document.getElementById("rangeDirBadge");
+      const absEl = document.getElementById("rangeAbsDiff");
+      const pctEl = document.getElementById("rangePctDiff");
+      const barLabelEl = document.getElementById("rangeBarLabel");
+      const barPctEl = document.getElementById("rangeBarPctText");
+      const barFillEl = document.getElementById("rangeBarFill");
+      const summaryEl = document.getElementById("rangeSummaryText");
+
+      if (Number.isNaN(startVal) || Number.isNaN(endVal) || startVal === 0) {
+        badgeEl.className = "range-dir-badge flat";
+        badgeEl.textContent = "➖ 请输入有效价格";
+        absEl.className = "range-metric-val c-flat";
+        absEl.textContent = "--";
+        pctEl.className = "range-metric-val c-flat";
+        pctEl.textContent = "--";
+        barPctEl.textContent = "0.00%";
+        barFillEl.style.width = "0%";
+        summaryEl.textContent = "请输入大于 0 的起始价格与目标价格以计算区间涨跌幅。";
+        return;
+      }
+
+      const diff = endVal - startVal;
+      const pct = (diff / Math.abs(startVal)) * 100;
+      const startDec = (String(document.getElementById("rangeStartPrice").value).split(".")[1] || "").length;
+      const endDec = (String(document.getElementById("rangeEndPrice").value).split(".")[1] || "").length;
+      const dec = Math.min(4, Math.max(2, startDec, endDec));
+
+      const absDiffStr = Math.abs(diff).toFixed(dec);
+      const absPctStr = Math.abs(pct).toFixed(2);
+      const startFmt = startVal.toFixed(dec);
+      const endFmt = endVal.toFixed(dec);
+
+      if (diff > 1e-12) {
+        badgeEl.className = "range-dir-badge";
+        badgeEl.textContent = "📈 上涨";
+        absEl.className = "range-metric-val c-up";
+        absEl.textContent = `+${absDiffStr}`;
+        pctEl.className = "range-metric-val c-up";
+        pctEl.textContent = `+${absPctStr}%`;
+        barLabelEl.textContent = "上涨幅度";
+        barPctEl.textContent = `+${absPctStr}%`;
+        barFillEl.className = "range-bar-fill";
+        barFillEl.style.width = `${Math.min(100, Math.max(3, Math.abs(pct)))}%`;
+        summaryEl.textContent = `价格从 ${startFmt} 上涨至 ${endFmt}，绝对上涨金额 ${absDiffStr}，涨幅为 ${absPctStr}%。`;
+      } else if (diff < -1e-12) {
+        badgeEl.className = "range-dir-badge down";
+        badgeEl.textContent = "📉 下跌";
+        absEl.className = "range-metric-val c-down";
+        absEl.textContent = `-${absDiffStr}`;
+        pctEl.className = "range-metric-val c-down";
+        pctEl.textContent = `-${absPctStr}%`;
+        barLabelEl.textContent = "下跌幅度";
+        barPctEl.textContent = `-${absPctStr}%`;
+        barFillEl.className = "range-bar-fill down";
+        barFillEl.style.width = `${Math.min(100, Math.max(3, Math.abs(pct)))}%`;
+        summaryEl.textContent = `价格从 ${startFmt} 下跌至 ${endFmt}，绝对下跌金额 ${absDiffStr}，跌幅为 ${absPctStr}%。`;
+      } else {
+        badgeEl.className = "range-dir-badge flat";
+        badgeEl.textContent = "➖ 持平";
+        absEl.className = "range-metric-val c-flat";
+        absEl.textContent = `0.${"0".repeat(dec)}`;
+        pctEl.className = "range-metric-val c-flat";
+        pctEl.textContent = "0.00%";
+        barLabelEl.textContent = "波动幅度";
+        barPctEl.textContent = "0.00%";
+        barFillEl.className = "range-bar-fill";
+        barFillEl.style.width = "0%";
+        summaryEl.textContent = `价格维持在 ${startFmt}，区间涨跌金额与涨跌幅均为 0。`;
+      }
+
+      if (showFeedback) {
+        showToast(`区间涨跌幅已更新：${diff >= 0 ? "+" : "-"}${absPctStr}%`);
+      }
+    }
+
+    // 2) 买入/补仓计算
+    function calculateBuyTrade() {
+      const hasPos = document.getElementById("buyHasPositionToggle").checked;
+      document.getElementById("buyHasPositionText").textContent = hasPos ? "有持仓" : "无持仓";
+      document.getElementById("buyHoldCostRow").classList.toggle("hidden-row", !hasPos);
+      document.getElementById("buyHoldSharesRow").classList.toggle("hidden-row", !hasPos);
+      document.getElementById("buyPriceLabel").textContent = hasPos ? "补仓买入价(元):" : "买入价格(元):";
+      document.getElementById("buySharesLabel").textContent = hasPos ? "补仓买入数量(股):" : "买入数量(股):";
+      document.getElementById("buyResSharesLabel").textContent = hasPos ? "补仓后持仓数量:" : "买入后持仓数量:";
+      document.getElementById("buyResAvgCostLabel").textContent = hasPos ? "补仓后成本价:" : "买入后成本价:";
+
+      const holdCost = hasPos ? Math.max(0, parseFloat(document.getElementById("buyHoldCost").value) || 0) : 0;
+      const holdShares = hasPos ? Math.max(0, parseFloat(document.getElementById("buyHoldShares").value) || 0) : 0;
+      const buyPrice = Math.max(0, parseFloat(document.getElementById("buyPrice").value) || 0);
+      const buyShares = Math.max(0, parseFloat(document.getElementById("buyShares").value) || 0);
+      const commRateWan = Math.max(0, parseFloat(document.getElementById("buyCommRate").value) || 0);
+
+      const amount = buyPrice * buyShares;
+      let commission = 0;
+      if (amount > 0) {
+        const rawComm = amount * (commRateWan / 10000);
+        commission = buyFeeRule === "us" ? rawComm : Math.max(5, rawComm);
+      }
+      const transferFee = (amount > 0 && buyFeeRule === "ashare") ? amount * 0.00001 : 0;
+
+      const commRounded = Math.round(commission * 100) / 100;
+      const transferRounded = Math.round(transferFee * 100) / 100;
+      const totalPay = amount + commRounded + transferRounded;
+      const totalShares = holdShares + buyShares;
+
+      const pureAvgCost = totalShares > 0 ? ((holdCost * holdShares + amount) / totalShares) : 0;
+      const feeAvgCost = totalShares > 0 ? ((holdCost * holdShares + totalPay) / totalShares) : 0;
+      const costDec = (buyPrice > 0 && buyPrice < 10) ? 4 : 2;
+
+      document.getElementById("buyResAmount").textContent = `${amount.toFixed(2)}元`;
+      document.getElementById("buyResComm").textContent = `${commRounded.toFixed(2)}元`;
+      document.getElementById("buyResTransfer").textContent = `${transferRounded.toFixed(2)}元`;
+      document.getElementById("buyResTotalPay").textContent = `${totalPay.toFixed(2)}元`;
+      document.getElementById("buyResTotalShares").textContent = formatShareQty(totalShares);
+      document.getElementById("buyResAvgCost").textContent = `${pureAvgCost.toFixed(costDec)}元`;
+      document.getElementById("buyResBreakevenSub").textContent = `含税费摊薄成本: ${feeAvgCost.toFixed(costDec)}元`;
+    }
+
+    // 3) 卖出/减仓计算
+    function calculateSellTrade() {
+      const holdCost = Math.max(0, parseFloat(document.getElementById("sellHoldCost").value) || 0);
+      const holdShares = Math.max(0, parseFloat(document.getElementById("sellHoldShares").value) || 0);
+      const sellPrice = Math.max(0, parseFloat(document.getElementById("sellPrice").value) || 0);
+      const sellShares = Math.max(0, parseFloat(document.getElementById("sellShares").value) || 0);
+      const commRateWan = Math.max(0, parseFloat(document.getElementById("sellCommRate").value) || 0);
+
+      const amount = sellPrice * sellShares;
+      let commission = 0;
+      if (amount > 0) {
+        const rawComm = amount * (commRateWan / 10000);
+        commission = sellFeeRule === "us" ? rawComm : Math.max(5, rawComm);
+      }
+      const stampTax = (amount > 0 && sellFeeRule === "ashare") ? amount * 0.0005 : 0;
+      const transferFee = (amount > 0 && sellFeeRule === "ashare") ? amount * 0.00001 : 0;
+
+      const commRounded = Math.round(commission * 100) / 100;
+      const stampRounded = Math.round(stampTax * 100) / 100;
+      const transferRounded = Math.round(transferFee * 100) / 100;
+
+      const netProceeds = amount - commRounded - stampRounded - transferRounded;
+      const pnl = netProceeds - (holdCost * sellShares);
+      const remainShares = holdShares - sellShares;
+      const costDec = (sellPrice > 0 && sellPrice < 10) ? 4 : 2;
+
+      document.getElementById("sellResAmount").textContent = `${amount.toFixed(2)}元`;
+      document.getElementById("sellResComm").textContent = `${commRounded.toFixed(2)}元`;
+      document.getElementById("sellResStamp").textContent = `${stampRounded.toFixed(2)}元`;
+      document.getElementById("sellResTransfer").textContent = `${transferRounded.toFixed(2)}元`;
+      document.getElementById("sellResNetProceeds").textContent = `${netProceeds.toFixed(2)}元`;
+
+      const pnlEl = document.getElementById("sellResPnl");
+      const pnlSign = pnl > 0 ? "+" : "";
+      pnlEl.textContent = `${pnlSign}${pnl.toFixed(2)}元`;
+      pnlEl.className = `trade-res-val ${pnl > 0 ? "c-up" : pnl < 0 ? "c-down" : "c-flat"}`;
+
+      const remainSharesEl = document.getElementById("sellResRemainShares");
+      const remainCostEl = document.getElementById("sellResRemainCost");
+      const costNoteEl = document.getElementById("sellResCostNote");
+
+      if (remainShares < 0) {
+        remainSharesEl.textContent = `超卖 ${formatShareQty(Math.abs(remainShares))}`;
+        remainCostEl.textContent = "--";
+        costNoteEl.textContent = "卖出数量大于当前持仓数量";
+      } else if (remainShares === 0) {
+        remainSharesEl.textContent = "0股";
+        remainCostEl.textContent = "--";
+        costNoteEl.textContent = "已全部清仓";
+      } else {
+        const remainCost = (holdCost * holdShares - netProceeds) / remainShares;
+        remainSharesEl.textContent = formatShareQty(remainShares);
+        remainCostEl.textContent = `${remainCost.toFixed(costDec)}元`;
+        costNoteEl.textContent = "已计入本次卖出税费摊薄";
+      }
+    }
+
+    // 计算器事件绑定
+    document.getElementById("openCalcBtn").addEventListener("click", () => openCalcModal());
+    document.getElementById("closeCalcBtn").addEventListener("click", closeCalcModal);
+    document.getElementById("calcModal").addEventListener("click", (e) => {
+      if (e.target.id === "calcModal") closeCalcModal();
+    });
+
+    document.querySelectorAll("#calcTabsBar .calc-tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchCalcTab(btn.getAttribute("data-tab")));
+    });
+
+    document.getElementById("calcSymbolSelect").addEventListener("change", (e) => {
+      const it = items.find(x => x.code === e.target.value);
+      if (it) applyFeeRuleForSymbol(it);
+    });
+
+    document.getElementById("fillCurrentPriceBtn").addEventListener("click", () => {
+      const code = document.getElementById("calcSymbolSelect").value;
+      const it = items.find(x => x.code === code);
+      if (!it || !(it.price > 0)) return;
+      applyFeeRuleForSymbol(it);
+      const dec = it.isEtf ? 3 : 2;
+      const p = it.price.toFixed(dec);
+      document.getElementById("rangeEndPrice").value = p;
+      document.getElementById("buyPrice").value = p;
+      document.getElementById("sellPrice").value = p;
+      calculateRangeChange();
+      calculateBuyTrade();
+      calculateSellTrade();
+      showToast(`已带入 ${it.name} 现价 ${p}`);
+    });
+
+    document.getElementById("fillPrevToCurBtn").addEventListener("click", () => {
+      const code = document.getElementById("calcSymbolSelect").value;
+      const it = items.find(x => x.code === code);
+      if (!it || !(it.price > 0)) return;
+      applyFeeRuleForSymbol(it);
+      const dec = it.isEtf ? 3 : 2;
+      const startP = (it.prevClose > 0 ? it.prevClose : it.price).toFixed(dec);
+      const endP = it.price.toFixed(dec);
+      switchCalcTab("range");
+      document.getElementById("rangeStartPrice").value = startP;
+      document.getElementById("rangeEndPrice").value = endP;
+      calculateRangeChange();
+      showToast(`已带入 ${it.name} 昨收 (${startP}) → 现价 (${endP})`);
+    });
+
+    document.getElementById("fillHighToCurBtn").addEventListener("click", () => {
+      const code = document.getElementById("calcSymbolSelect").value;
+      const it = items.find(x => x.code === code);
+      if (!it || !(it.price > 0)) return;
+      applyFeeRuleForSymbol(it);
+      const dec = it.isEtf ? 3 : 2;
+      const startP = (it.high250 > 0 ? it.high250 : it.price).toFixed(dec);
+      const endP = it.price.toFixed(dec);
+      switchCalcTab("range");
+      document.getElementById("rangeStartPrice").value = startP;
+      document.getElementById("rangeEndPrice").value = endP;
+      calculateRangeChange();
+      showToast(`已带入 ${it.name} 250日高点 (${startP}) → 现价 (${endP})`);
+    });
+
+    document.getElementById("rangeStartPrice").addEventListener("input", () => calculateRangeChange(false));
+    document.getElementById("rangeEndPrice").addEventListener("input", () => calculateRangeChange(false));
+    document.getElementById("runRangeCalcBtn").addEventListener("click", () => calculateRangeChange(true));
+    document.getElementById("swapRangePricesBtn").addEventListener("click", () => {
+      const s = document.getElementById("rangeStartPrice");
+      const e = document.getElementById("rangeEndPrice");
+      const tmp = s.value;
+      s.value = e.value;
+      e.value = tmp;
+      calculateRangeChange(false);
+    });
+
+    document.querySelectorAll(".fee-preset-pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const group = btn.closest(".fee-preset-bar").getAttribute("data-preset-group");
+        const rule = btn.getAttribute("data-rule");
+        setFeeRule(group, rule);
+        if (group === "buy") calculateBuyTrade();
+        if (group === "sell") calculateSellTrade();
+      });
+    });
+
+    document.getElementById("buyHasPositionToggle").addEventListener("change", calculateBuyTrade);
+    ["buyHoldCost", "buyHoldShares", "buyPrice", "buyShares", "buyCommRate"].forEach(id => {
+      document.getElementById(id).addEventListener("input", calculateBuyTrade);
+    });
+
+    ["sellHoldCost", "sellHoldShares", "sellPrice", "sellShares", "sellCommRate"].forEach(id => {
+      document.getElementById(id).addEventListener("input", calculateSellTrade);
+    });
+
+    document.querySelectorAll(".stepper-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const targetId = btn.getAttribute("data-step-target");
+        const delta = Number(btn.getAttribute("data-step")) || 0;
+        const input = document.getElementById(targetId);
+        if (!input) return;
+        const cur = parseFloat(input.value) || 0;
+        const next = Math.max(0, Math.round((cur + delta) * 10000) / 10000);
+        input.value = next;
+        input.dispatchEvent(new Event("input"));
+      });
+    });
+
+    calculateRangeChange();
+    calculateBuyTrade();
+    calculateSellTrade();
+
+    updateClockHeader();
       if (!isDraggingRow) renderAll();
       syncAshareEtfPremiums();
       fetch250DayHighs(forceSyncHigh250);
@@ -2739,6 +4035,7 @@
               </div>
               <div class="trend-action-row">
                 <div class="trend-link" data-action="open-history" data-code="${it.code}">📈 走势</div>
+                <div class="trend-link" style="color:#4f46e5;" data-action="open-calc" data-code="${it.code}">🧮 计算</div>
                 <span class="drag-handle" title="按住上下拖动调整排序">⠿</span>
               </div>
             </td>
@@ -2784,6 +4081,13 @@
         el.addEventListener("click", () => {
           const code = el.getAttribute("data-code");
           openHistoryModal(code);
+        });
+      });
+
+      tbody.querySelectorAll("[data-action='open-calc']").forEach(el => {
+        el.addEventListener("click", () => {
+          const code = el.getAttribute("data-code");
+          openCalcModal(code);
         });
       });
     }
