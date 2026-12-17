@@ -352,6 +352,8 @@ table.monitor-table { width: 100%; border-collapse: collapse; table-layout: fixe
   /* sparkline strip */
   .spark-cell { display: flex; align-items: center; gap: 8px; }
   .spark-svg { flex: 1; width: 100%; height: 42px; min-width: 0; margin-left: 0; }
+  .spark-wrap { flex: 1; width: auto; min-width: 0; margin-left: 0; }
+  .spark-wrap .spark-svg { height: 42px; }
   .spark-cell .sub-muted { margin: 0; font-size: 11px; white-space: nowrap; }
   .spark-empty { font-size: 12px; }
 
@@ -388,6 +390,38 @@ table.monitor-table { width: 100%; border-collapse: collapse; table-layout: fixe
 .spark-svg { display: block; margin-left: auto; }
 .spark-cell .sub-muted { font-size: 10.5px; margin-top: 1px; }
 .spark-empty { color: #9ca3af; letter-spacing: 1px; }
+/* Live endpoint: an HTML dot overlaid on the SVG (a <circle> would
+   stretch into an ellipse under preserveAspectRatio="none" on
+   phones). It glides to each new price and pulses so the eye can
+   see the curve is live between minute bars. */
+.spark-wrap { position: relative; display: block; margin-left: auto; width: 112px; max-width: 100%; }
+.spark-wrap .spark-svg { width: 100%; height: 34px; margin-left: 0; }
+.spark-live-dot {
+  position: absolute; width: 7px; height: 7px; border-radius: 50%;
+  transform: translate(-50%, -50%); border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.12);
+  transition: top 0.55s ease; pointer-events: none; z-index: 1;
+}
+.spark-live-dot::after {
+  content: ""; position: absolute; inset: -6px; border-radius: 50%;
+  border: 2px solid currentColor; opacity: 0;
+  animation: sparkPulse 1.6s ease-out infinite;
+  animation-delay: var(--pulse-delay, 0s);
+}
+@keyframes sparkPulse {
+  0% { transform: scale(0.4); opacity: 0.55; }
+  70% { transform: scale(1.1); opacity: 0; }
+  100% { transform: scale(1.1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spark-live-dot { transition: none; }
+  .spark-live-dot::after { animation: none; }
+}
+.spark-live-label { color: #374151; font-weight: 600; font-variant-numeric: tabular-nums; }
+.spark-live-dot-inline {
+  display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  margin-right: 3px; vertical-align: 1px;
+}
 /* US price zone: the regular close is the subject (large, dark, with
    red/green day change); the night/pre/post price below it is a small
    gray annotation. During regular hours live price is the subject. */
@@ -892,12 +926,15 @@ table.monitor-table { width: 100%; border-collapse: collapse; table-layout: fixe
    Sources verified reachable from a browser (2026-12-16):
    - Tencent qt.gtimg.cn quotes + smartbox search via <script> injection
      (GBK), incl. US extended-hours price field and index quotes.
-   - Tencent ifzq minute/day-K via proxy.finance.qq.com (CORS *),
-     web.ifzq.gtimg.cn as fallback host. Tencent minute/query only
-     returns one closing point for US tickers outside the regular
-     session, so the US sparkline falls back to Sina
-     US_MinKService minute bars (JSONP), then Eastmoney trends2,
-     then the proxy's ?minute=<code> (default proxy built in) (see attachSpark).
+   - Tencent ifzq minute/day-K via web.ifzq.gtimg.cn (CORS *,
+     ~1s), proxy.finance.qq.com as fallback host (same CORS but
+     measured ~11s per call 2026-12-17, past the 7s timeout, so
+     it must not be tried first). Tencent minute/query returns a
+     single point for US tickers even during the regular session
+     (verified live 2026-12-17 10:26 ET), so the US sparkline
+     goes Sina US_MinKService minute bars (JSONP) first, then
+     Eastmoney trends2, then Tencent, then the proxy's
+     ?minute=<code> (default proxy built in) (see attachSpark).
    - NQ futures (real CME E-mini Nasdaq-100, never the cash index):
      Tencent does not carry hf_NQ (only hf_ES/hf_GC/hf_CL etc.) and
      Sina hf_NQ 403s browsers without a Sina referer, Yahoo NQ=F has
@@ -966,18 +1003,18 @@ var DEFAULT_WATCHLIST = [
   { symbol: "hk:00700", market: "hk", code: "00700", name: "腾讯控股" }
 ];
 var COLUMNS = [
-  { key: null, label: "名称 / 代码", width: 192 },
+  { key: null, label: "名称 / 代码", width: 180 },
   { key: "price", label: "最新价", width: 124 },
   { key: "change", label: "涨跌额", width: 70 },
   { key: "changePct", label: "涨跌幅", width: 82 },
-  { key: null, label: "分时走势", width: 110 },
+  { key: null, label: "分时走势", width: 132 },
   { key: "open", label: "开盘", width: 71 },
   { key: "high", label: "最高", width: 71 },
   { key: "low", label: "最低", width: 71 },
   { key: "prevClose", label: "昨收", width: 71 },
   { key: "volume", label: "成交量", width: 70 },
   { key: "marketCap", label: "总市值", width: 84 },
-  { key: "drawdownPct", label: "距250日高点", width: 158 }
+  { key: "drawdownPct", label: "距250日高点", width: 148 }
 ];
 
 /* Default Cloudflare Worker proxy (owner's own, built in at the
@@ -1365,6 +1402,7 @@ var state = {
   indices: [],           /* index quotes */
   hasData: false,
   fetching: false,
+  lastQuoteAt: null,     /* epoch of last successful quote poll (sparkline 实时 label) */
   quoteError: null,
   tiingoKey: LS.get("stockpub_tiingo_key") || "",
   /* No saved override (or a cleared one) -> default proxy, so
@@ -1520,7 +1558,8 @@ function blankQuote(symbol, market, code, name, source) {
     extRaw: null,
     closePrice: null, closeChange: null, closeChangePct: null,
     high250: null, high250Date: null, high250Days: null, drawdownPct: null,
-    spark: [], sparkLabel: null, sparkBase: null
+    spark: [], sparkTimes: [], sparkLabel: null, sparkBase: null,
+    sparkDate: null, sparkTime: null
   };
 }
 function fillChange(q) {
@@ -2050,16 +2089,20 @@ function applyFreeUs(q, session) {
 }
 
 /* ---------------------------------------------- history (day K) */
+/* web.ifzq first: both hosts send CORS *, but proxy.finance
+   measured ~11s per call (2026-12-17) vs ~1s for web.ifzq, so
+   trying proxy.finance first burned the whole 7s timeout on
+   every sparkline/history/dotted-quote fetch. */
 var IFZQ_HOSTS = [
-  "https://proxy.finance.qq.com/ifzqgtimg",
-  "https://web.ifzq.gtimg.cn"
+  "https://web.ifzq.gtimg.cn",
+  "https://proxy.finance.qq.com/ifzqgtimg"
 ];
-function ifzqFetch(path) {
+function ifzqFetch(path, timeoutMs) {
   var i = 0;
   function attempt() {
     if (i >= IFZQ_HOSTS.length) return Promise.resolve(null);
     var host = IFZQ_HOSTS[i++];
-    return fetchJson(host + path, 7000).then(function (json) {
+    return fetchJson(host + path, timeoutMs || 7000).then(function (json) {
       if (json && json.data && typeof json.data === "object") return json;
       return attempt();
     });
@@ -2298,30 +2341,55 @@ function attachCloseInfo(q, session) {
 }
 
 /* ------------------------------------------- intraday sparkline */
-/* Why US rows showed --: Tencent minute/query serves a full minute
-   series for A/HK shares, but for US tickers outside the regular
-   session it returns a single closing point ("1600 327.68 ..."),
-   which is < 2 points and rendered as -- (verified 2026-12-16).
+/* Why the desktop sparkline looked frozen / blank (fixed
+   2026-12-17, verified live during the US regular session):
+   - Tencent minute/query serves a full minute series for A/HK
+     shares, but for US tickers it returns a single point
+     ("1026 132.87 ...", date "") even mid-session, so the old
+     Tencent-first chain always wasted a round trip (and, with
+     the slow proxy.finance host first, a full 7s timeout)
+     before reaching a source with real US minute bars.
+   - Success was cached 3 minutes in-session (10 outside) and
+     failures backed off 5 minutes, so the curve sat still
+     while prices updated every 5s.
+   - Each 5s poll built fresh quote objects with spark=[] and
+     rendered before the sparkline enrichment landed, so the
+     cell blanked to -- for the whole refetch.
    US sparkline source chain (browser-direct, file:// safe):
-   1. Tencent minute/query (full series while the regular session
-      is running; A/HK rows keep using only this).
-   2. Sina US_MinKService.getMinK JSONP type=1: 1-minute bars of
-      the most recent regular session, 09:31-16:00 ET (390 bars
-      for AAPL on 2026-12-15), no referer needed.
-   3. Eastmoney trends2 JSONP (secid 105/106.<CODE>): known to be
-      blocked in some browsers, throttled backup only.
+   1. Sina US_MinKService.getMinK JSONP type=1: 1-minute bars,
+      most recent regular session, updating live in-session
+      (last bar 10:27 ET at 10:27 ET on 2026-12-17); Nasdaq-100
+      index is symbol ".ndx" (Sina ".inx" is stale since 2020
+      and is rejected by the age guard).
+   2. Eastmoney trends2 JSONP (secid 105/106.<CODE>, 100.SPX for
+      the S&P 500; 100.NDX is the Nasdaq Composite, never use
+      it for Nasdaq-100): known to be blocked in some browsers.
+   3. Tencent minute/query (A/HK rows use only this; full series
+      verified for sh600519 / hk00700).
    4. User proxy GET {proxy}/?minute=<lowercase code> (no Tiingo
       key sent) -> {points:[...], prevClose, date, source} or
       {times:[...], prices:[...]}. Old Workers answer
       {error:"missing tickers"} and are skipped silently.
-   Success is cached for minutes (the sparkline does not need the
-   5s quote poll), failures back off for 5 minutes, and a failed
-   refresh keeps the last good series instead of blanking the cell.
-   All sources failing still shows -- honestly. */
-var sparkCache = new Map(); /* symbol -> {at, ttl, points, label, base} */
+   In-session the series refetches every 30s. That alone still
+   looked frozen (2026-12-17 10:36 ET report: labels already
+   read 至10:36/至10:37, the current minute, but a single
+   appended live point moves sub-pixel per 5s poll), so each
+   poll's price now extends a short live tick tail after the
+   minute bars, the endpoint carries a pulsing dot that glides
+   to each new price, and the cell label reads 实时 HH:MM:SS
+   (last poll, ET for US rows). Chart style follows the owner's
+   Futu/Tonghuashun reference screenshots: x spans the whole
+   trading session (curve in the left portion mid-session),
+   昨收 dashed baseline full width, y domain includes 昨收 and
+   the day's high/low with a 1.2%-of-昨收 minimum span, pale
+   gradient area fill. Completed sessions keep 至HH:MM /
+   上一时段 with no dot. Cached series seed each poll's first render, a failed
+   refresh keeps the last good series, and all sources failing
+   still shows -- honestly. */
+var sparkCache = new Map(); /* symbol -> {at, ttl, points, label, base, dateKey, time} */
 var sparkPending = new Map();
 function downsample(points, max) {
-  max = max || 60;
+  max = max || 120;
   if (points.length <= max) return points;
   var out = [];
   var step = (points.length - 1) / (max - 1);
@@ -2331,21 +2399,55 @@ function downsample(points, max) {
   }
   return out;
 }
-function sparkLabelFor(q, session, dateKey) {
-  /* dateKey: "YYYY-MM-DD" of the series, or "" when unknown. */
+function sparkTodayKey(q) {
+  return q.market === "us"
+    ? etParts(new Date()).dateKey
+    : beijingDateKey(new Date());
+}
+/* Is this row's own market in its regular trading hours now?
+   US: 09:30-16:00 ET. A: 09:30-11:30 / 13:00-15:00 Beijing.
+   HK: 09:30-12:00 / 13:00-16:00 Beijing. Weekday only
+   (holidays just refetch a static series every 30s). */
+function sparkTradingNow(q, session) {
+  if (q.market === "us") return session === "regular";
+  var parts = {};
+  new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Shanghai", weekday: "short",
+    hour: "2-digit", minute: "2-digit", hour12: false
+  }).formatToParts(new Date()).forEach(function (p) { parts[p.type] = p.value; });
+  if (parts.weekday === "Sat" || parts.weekday === "Sun") return false;
+  var minutes = (Number.parseInt(parts.hour || "0", 10) % 24) * 60 +
+    Number.parseInt(parts.minute || "0", 10);
+  if (q.market === "hk") {
+    return (minutes >= 570 && minutes < 720) ||
+      (minutes >= 780 && minutes < 960);
+  }
+  return (minutes >= 570 && minutes < 690) ||
+    (minutes >= 780 && minutes < 900);
+}
+function sparkLabelFor(q, session, dateKey, lastTime) {
+  /* dateKey: "YYYY-MM-DD" of the series, or "" when unknown;
+     lastTime: "HH:MM" of the last minute bar (ET for US rows,
+     Beijing for A/HK rows), or null. */
+  if (dateKey && dateKey !== sparkTodayKey(q)) return "上一时段";
   if (q.market === "us" && (session === "night" || session === "closed")) {
     return "上一时段";
   }
-  if (dateKey) {
-    var todayKey = q.market === "us"
-      ? etParts(new Date()).dateKey
-      : beijingDateKey(new Date());
-    if (dateKey !== todayKey) return "上一时段";
-  }
+  if (lastTime) return "至" + lastTime;
   return null;
 }
-function sparkResult(q, session, points, dateKey, base) {
-  points = downsample(points || []);
+function sparkResult(q, session, points, times, dateKey, base, lastTime) {
+  /* times[i] = minute-of-day (market timezone) of points[i], so the
+     x axis can span the whole trading session like Futu/Tonghuashun
+     mini charts instead of stretching elapsed minutes full-width. */
+  if (!Array.isArray(times) || times.length !== (points || []).length) {
+    times = (points || []).map(function () { return null; });
+  }
+  var paired = downsample((points || []).map(function (v, i) {
+    return { v: v, m: times[i] };
+  }));
+  points = paired.map(function (p) { return p.v; });
+  times = paired.map(function (p) { return p.m; });
   if (points.length < 2) return null;
   /* Guard against a wrong-symbol series: the last point must be in
      the same ballpark as the quoted price / last close. */
@@ -2356,8 +2458,11 @@ function sparkResult(q, session, points, dateKey, base) {
   })) return null;
   return {
     points: points,
-    label: sparkLabelFor(q, session, dateKey),
-    base: base && base > 0 ? base : null
+    times: times,
+    label: sparkLabelFor(q, session, dateKey, lastTime),
+    base: base && base > 0 ? base : null,
+    dateKey: dateKey || "",
+    time: lastTime || null
   };
 }
 function fetchSparkTencent(q, session) {
@@ -2369,22 +2474,35 @@ function fetchSparkTencent(q, session) {
       var node = json && json.data ? json.data[tc] : null;
       var rows = node && node.data ? (node.data.data || []) : [];
       var dateStr = node && node.data ? String(node.data.date || "") : "";
-      var points = rows.map(function (r) {
-        return Number.parseFloat(String(r).split(" ")[1] || "");
-      }).filter(function (v) { return Number.isFinite(v) && v > 0; });
+      var points = [], times = [];
+      rows.forEach(function (r) {
+        var f = String(r).split(" ");
+        var v = Number.parseFloat(f[1] || "");
+        if (!Number.isFinite(v) || v <= 0) return;
+        points.push(v);
+        times.push(/^\d{4}$/.test(f[0] || "")
+          ? Number(f[0].slice(0, 2)) * 60 + Number(f[0].slice(2, 4)) : null);
+      });
       var digits = dateStr.replace(/\D/g, "");
       var dateKey = digits.length === 8
         ? digits.slice(0, 4) + "-" + digits.slice(4, 6) + "-" + digits.slice(6, 8)
         : "";
-      return sparkResult(q, session, points, dateKey, null);
+      var lastRow = rows.length > 0 ? String(rows[rows.length - 1]) : "";
+      var hm = lastRow.split(" ")[0] || "";
+      var lastTime = /^\d{4}$/.test(hm)
+        ? hm.slice(0, 2) + ":" + hm.slice(2, 4) : null;
+      return sparkResult(q, session, points, times, dateKey, null, lastTime);
     })
     .catch(function () { return null; });
 }
 function fetchSparkSina(q, session) {
   var varName = "__mink" + (++scriptSeq);
+  /* Nasdaq-100 index is ".ndx" on Sina (verified live
+     2026-12-17); plain "ndx" returns null. */
+  var symbol = q.code === "NDX" ? ".ndx" : q.code.toLowerCase();
   var url = "https://stock.finance.sina.com.cn/usstock/api/jsonp.php/var%20" +
     varName + "=/US_MinKService.getMinK?symbol=" +
-    encodeURIComponent(q.code.toLowerCase()) + "&type=1";
+    encodeURIComponent(symbol) + "&type=1";
   return loadScript(url, "utf-8", 8000).then(function () {
     var rows = window[varName];
     try { delete window[varName]; } catch (e) { window[varName] = undefined; }
@@ -2399,15 +2517,33 @@ function fetchSparkSina(q, session) {
     var ageDays = (Date.parse(etParts(new Date()).dateKey) -
       Date.parse(lastDate)) / 86400000;
     if (!(ageDays >= -1 && ageDays <= 14)) return null;
-    var points = rows.filter(function (r) {
+    var dayRows = rows.filter(function (r) {
       return String((r && r.d) || "").slice(0, 10) === lastDate;
-    }).map(function (r) { return Number.parseFloat(r.c); })
-      .filter(function (v) { return Number.isFinite(v) && v > 0; });
-    return sparkResult(q, session, points, lastDate, null);
+    });
+    var points = [], times = [];
+    dayRows.forEach(function (r) {
+      var v = Number.parseFloat(r.c);
+      if (!Number.isFinite(v) || v <= 0) return;
+      points.push(v);
+      var d = String(r.d || "");
+      times.push(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(d)
+        ? Number(d.slice(11, 13)) * 60 + Number(d.slice(14, 16)) : null);
+    });
+    /* Sina timestamps are ET wall clock: "2026-12-17 10:27:00". */
+    var lastD = dayRows.length > 0
+      ? String(dayRows[dayRows.length - 1].d || "") : "";
+    var lastTime = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(lastD)
+      ? lastD.slice(11, 16) : null;
+    return sparkResult(q, session, points, times, lastDate, null, lastTime);
   }).catch(function () { return null; });
 }
 function fetchSparkEastmoney(q, session) {
-  var prefixes = ["105", "106"]; /* Nasdaq / NYSE */
+  /* S&P 500 index is secid 100.SPX (verified live 2026-12-17).
+     Nasdaq-100 has no Eastmoney trends series: 100.NDX is the
+     Nasdaq Composite (~24120 while NDX was ~27060), so it is
+     never tried for NDX. */
+  var prefixes = q.code === "SPX" ? ["100"]
+    : q.code === "NDX" ? [] : ["105", "106"]; /* Nasdaq / NYSE */
   var i = -1;
   function next() {
     i++;
@@ -2421,21 +2557,50 @@ function fetchSparkEastmoney(q, session) {
         try { delete window[cb]; } catch (e) { window[cb] = undefined; }
         var data = json && json.data ? json.data : null;
         var trends = data && Array.isArray(data.trends) ? data.trends : [];
-        var lastDate = "";
+        /* Eastmoney timestamps are Beijing wall clock
+           ("2026-12-17 23:27"); convert the last one to ET so
+           the series date/time compare correctly after Beijing
+           midnight, when the Beijing date is already tomorrow. */
+        var lastStamp = "";
         trends.forEach(function (line) {
-          var d = String(line).split(",")[0].slice(0, 10);
-          if (d > lastDate) lastDate = d;
+          var d = String(line).split(",")[0];
+          if (d > lastStamp) lastStamp = d;
         });
-        var points = [];
+        var lastDate = lastStamp.slice(0, 10);
+        var points = [], bjTimes = [];
         trends.forEach(function (line) {
           var f = String(line).split(",");
           if (String(f[0] || "").slice(0, 10) !== lastDate) return;
           var v = Number.parseFloat(f[2]); /* close */
-          if (Number.isFinite(v) && v > 0) points.push(v);
+          if (!Number.isFinite(v) || v <= 0) return;
+          points.push(v);
+          var hm = String(f[0] || "").slice(11, 16);
+          bjTimes.push(/^\d{2}:\d{2}$/.test(hm)
+            ? Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)) : null);
         });
         var base = data ? Number.parseFloat(data.prePrice) : NaN;
-        resolve(sparkResult(q, session, points, lastDate,
-          Number.isFinite(base) ? base : null));
+        var dateKey = "";
+        var lastTime = null;
+        var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(lastStamp);
+        if (m) {
+          var epoch = Date.UTC(Number(m[1]), Number(m[2]) - 1,
+            Number(m[3]), Number(m[4]) - 8, Number(m[5]));
+          var et = etParts(new Date(epoch));
+          dateKey = et.dateKey;
+          lastTime = String(Math.floor(et.minutes / 60)).padStart(2, "0") +
+            ":" + String(et.minutes % 60).padStart(2, "0");
+          /* Shift every point's Beijing minute to ET by the same
+             offset the last stamp needed (DST-safe for the day). */
+          var bjLast = Number(m[4]) * 60 + Number(m[5]);
+          var shift = et.minutes - bjLast;
+          if (shift > 720) shift -= 1440;
+          if (shift < -720) shift += 1440;
+          bjTimes = bjTimes.map(function (t) {
+            return t === null ? null : ((t + shift) % 1440 + 1440) % 1440;
+          });
+        }
+        resolve(sparkResult(q, session, points, bjTimes, dateKey,
+          Number.isFinite(base) ? base : null, lastTime));
       };
       /* Eastmoney spells class shares with an underscore:
          secid 106.BRK_B works, 106.BRK.B returns data:null. */
@@ -2475,13 +2640,24 @@ function fetchSparkProxy(q, session) {
       var raw = Array.isArray(json.points) ? json.points
         : Array.isArray(json.prices) ? json.prices : null;
       if (!raw) return null;
-      var points = raw.map(function (v) { return Number.parseFloat(v); })
-        .filter(function (v) { return Number.isFinite(v) && v > 0; });
+      var points = [], times = [];
+      raw.forEach(function (v, i) {
+        var p = Number.parseFloat(v);
+        if (!Number.isFinite(p) || p <= 0) return;
+        points.push(p);
+        var t = Array.isArray(json.times) ? json.times[i] : null;
+        times.push(typeof t === "number" && Number.isFinite(t) ? t
+          : /^\d{1,2}:\d{2}$/.test(String(t || ""))
+            ? Number(String(t).split(":")[0]) * 60 + Number(String(t).split(":")[1])
+            : null);
+      });
       var base = Number.parseFloat(json.prevClose);
       var dateKey = /^\d{4}-\d{2}-\d{2}$/.test(String(json.date || ""))
         ? String(json.date) : "";
-      return sparkResult(q, session, points, dateKey,
-        Number.isFinite(base) ? base : null);
+      var lastTime = /^\d{2}:\d{2}$/.test(String(json.time || ""))
+        ? String(json.time) : null;
+      return sparkResult(q, session, points, times, dateKey,
+        Number.isFinite(base) ? base : null, lastTime);
     })
     .catch(function () { return null; });
 }
@@ -2489,8 +2665,128 @@ function applySparkCache(q) {
   var c = sparkCache.get(q.symbol);
   if (!c) return;
   q.spark = c.points;
+  q.sparkTimes = c.times || [];
   q.sparkLabel = c.label;
   q.sparkBase = c.base;
+  q.sparkDate = c.dateKey || null;
+  q.sparkTime = c.time || null;
+}
+/* Is this row's sparkline live right now? Its own market is in
+   regular hours, the minute series is today's, and we hold a
+   sane live price. Only then does the curve get the pulsing
+   endpoint dot and the 实时 HH:MM:SS label; a completed session
+   keeps its 至HH:MM / 上一时段 label and no dot, so the two are
+   never confused. */
+function sparkIsLive(q, session) {
+  if (!q.price || q.price <= 0) return false;
+  if (!sparkTradingNow(q, session)) return false;
+  if (q.sparkDate && q.sparkDate !== sparkTodayKey(q)) return false;
+  var points = q.spark || [];
+  if (points.length >= 2) {
+    var last = points[points.length - 1];
+    if (q.price < last * 0.5 || q.price > last * 2) return false;
+  }
+  return true;
+}
+/* Live tick tail. Minute bars land once a minute (30s refetch is
+   the source's limit), and a single appended live point moves by
+   a sub-pixel amount on most 5s polls — the curve looked frozen
+   even though its last bar was the current minute (user report
+   2026-12-17 10:36 ET, labels already 至10:36/至10:37). So each
+   poll's price is kept as a short tail after the minute bars:
+   the end segment visibly grows and wiggles every poll, then
+   resets when the next minute bar arrives. */
+var sparkTicks = new Map(); /* symbol -> {barTime, dateKey, ticks:[{t,v}], lastAt} */
+function recordSparkTick(q, session) {
+  if (!sparkIsLive(q, session)) return;
+  var now = Date.now();
+  var buf = sparkTicks.get(q.symbol);
+  if (!buf || buf.barTime !== (q.sparkTime || null) ||
+      buf.dateKey !== (q.sparkDate || null)) {
+    buf = { barTime: q.sparkTime || null, dateKey: q.sparkDate || null,
+            ticks: [], lastAt: 0 };
+    sparkTicks.set(q.symbol, buf);
+  }
+  var lastTick = buf.ticks.length > 0 ? buf.ticks[buf.ticks.length - 1] : null;
+  /* One tick per poll; an unchanged price still extends the tail
+     every few seconds so time passing is visible, but re-renders
+     within the same poll never add points. */
+  if (lastTick === null || q.price !== lastTick.v || now - buf.lastAt >= 4000) {
+    buf.ticks.push({ t: now, v: q.price });
+    if (buf.ticks.length > 8) buf.ticks.shift();
+    buf.lastAt = now;
+  }
+}
+/* Trading segments (minute-of-day, market timezone). The x axis
+   spans the whole session — US 09:30-16:00, A 09:30-11:30 +
+   13:00-15:00, HK 09:30-12:00 + 13:00-16:00 — with the lunch
+   break compressed out, so at 10:38 ET a US curve occupies only
+   the left ~17% and the rest of the day is empty space, exactly
+   like the reference apps. */
+function sparkSegments(market) {
+  if (market === "hk") return [[570, 720], [780, 960]];
+  if (market === "sh" || market === "sz") return [[570, 690], [780, 900]];
+  return [[570, 960]]; /* us */
+}
+function sparkSessionFraction(market, minuteOfDay) {
+  var segs = sparkSegments(market);
+  var total = 0, offset = 0;
+  for (var i = 0; i < segs.length; i++) {
+    var len = segs[i][1] - segs[i][0];
+    total += len;
+    if (minuteOfDay >= segs[i][1]) {
+      offset += len; /* past this segment (incl. lunch break) */
+    } else if (minuteOfDay > segs[i][0]) {
+      offset += minuteOfDay - segs[i][0];
+    }
+  }
+  return total > 0 ? Math.min(1, Math.max(0, offset / total)) : 0;
+}
+var sparkClockFmt = {};
+function sparkMarketMinute(q, epoch) {
+  var tz = q.market === "us" ? "America/New_York" : "Asia/Shanghai";
+  if (!sparkClockFmt[tz]) {
+    sparkClockFmt[tz] = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz, hour: "2-digit", minute: "2-digit",
+      second: "2-digit", hour12: false
+    });
+  }
+  var parts = {};
+  sparkClockFmt[tz].formatToParts(new Date(epoch)).forEach(function (p) {
+    parts[p.type] = p.value;
+  });
+  return (Number.parseInt(parts.hour || "0", 10) % 24) * 60 +
+    Number.parseInt(parts.minute || "0", 10) +
+    Number.parseInt(parts.second || "0", 10) / 60;
+}
+/* Points actually drawn, as {v, m} (price, minute-of-day):
+   minute bars plus the live tick tail while trading. Outside
+   trading hours the series is the last completed session and
+   stays untouched (and spans the full width). */
+function sparkDisplayPoints(q, session) {
+  var points = q.spark || [];
+  var times = q.sparkTimes || [];
+  var lastMin = null;
+  if (/^\d{2}:\d{2}$/.test(q.sparkTime || "")) {
+    lastMin = Number(q.sparkTime.slice(0, 2)) * 60 + Number(q.sparkTime.slice(3, 5));
+  }
+  var out = points.map(function (v, i) {
+    var m = typeof times[i] === "number" ? times[i]
+      : lastMin !== null ? lastMin - (points.length - 1 - i)
+      : null;
+    return { v: v, m: m };
+  });
+  if (points.length < 2 || !sparkIsLive(q, session)) return out;
+  var buf = sparkTicks.get(q.symbol);
+  var tail = buf && buf.barTime === (q.sparkTime || null) &&
+    buf.dateKey === (q.sparkDate || null) ? buf.ticks.slice() : [];
+  if (tail.length === 0 || tail[tail.length - 1].v !== q.price) {
+    tail.push({ t: Date.now(), v: q.price });
+  }
+  tail.forEach(function (tick) {
+    out.push({ v: tick.v, m: sparkMarketMinute(q, tick.t) });
+  });
+  return out;
 }
 /* Every sparkline source fails as null — never as a rejection or a
    sync throw — so one dead source can never skip the remaining
@@ -2503,50 +2799,71 @@ function sparkTry(fn) {
   }
 }
 function attachSpark(q, session) {
+  var trading = sparkTradingNow(q, session);
   var cached = sparkCache.get(q.symbol);
-  if (cached && Date.now() - cached.at < cached.ttl) {
+  /* A series from a previous day never counts as fresh once
+     trading starts, whatever its TTL says (page opened
+     pre-market, then the session opens). */
+  var staleDay = trading && cached && cached.dateKey &&
+    cached.dateKey !== sparkTodayKey(q);
+  if (cached && !staleDay && Date.now() - cached.at < cached.ttl) {
     applySparkCache(q);
     return Promise.resolve();
   }
   if (sparkPending.has(q.symbol)) {
     return sparkPending.get(q.symbol).then(function () { applySparkCache(q); });
   }
-  var isUsStock = q.market === "us" &&
-    q.code !== "NDX" && q.code !== "SPX" && q.code !== "NQ";
-  var chain = sparkTry(function () { return fetchSparkTencent(q, session); });
-  if (isUsStock) {
-    chain = chain
-      .then(function (res) {
-        return res || sparkTry(function () { return fetchSparkSina(q, session); });
-      })
+  var isUs = q.market === "us" && q.code !== "NQ";
+  var chain;
+  if (isUs) {
+    /* Sina first: Tencent minute/query returns one point for US
+       tickers even mid-session (verified 2026-12-17). */
+    chain = sparkTry(function () { return fetchSparkSina(q, session); })
       .then(function (res) {
         return res || sparkTry(function () { return fetchSparkEastmoney(q, session); });
       })
       .then(function (res) {
+        return res || sparkTry(function () { return fetchSparkTencent(q, session); });
+      })
+      .then(function (res) {
         return res || sparkTry(function () { return fetchSparkProxy(q, session); });
       });
+  } else {
+    chain = sparkTry(function () { return fetchSparkTencent(q, session); });
   }
   var done = chain
     .catch(function () { return null; })
     .then(function (res) {
       var prev = sparkCache.get(q.symbol);
       if (res) {
-        /* Outside the regular session the series is static: cache longer. */
-        var ttl = q.market === "us" && session !== "regular" ? 600000 : 180000;
+        /* In-session refetch every 30s so new minute bars land
+           promptly; pre/post and A/HK daytime every 2min (the
+           series is static but the session boundary is near);
+           night/closed every 10min. */
+        var ttl = trading ? 30000
+          : (q.market === "us" && (session === "pre" || session === "post"))
+            ? 120000
+            : q.market !== "us" ? 120000
+            : 600000;
         sparkCache.set(q.symbol, {
           at: Date.now(), ttl: ttl,
-          points: res.points, label: res.label, base: res.base
+          points: res.points, times: res.times, label: res.label, base: res.base,
+          dateKey: res.dateKey, time: res.time
         });
       } else if (prev && prev.points.length >= 2) {
-        /* Keep the last good series; just back off before retrying. */
+        /* Keep the last good series; retry soon while trading
+           instead of freezing it for 5 minutes. */
         sparkCache.set(q.symbol, {
-          at: Date.now(), ttl: 300000,
-          points: prev.points, label: prev.label, base: prev.base
+          at: Date.now(), ttl: trading ? 30000 : 120000,
+          points: prev.points, times: prev.times, label: prev.label, base: prev.base,
+          dateKey: prev.dateKey, time: prev.time
         });
       } else {
-        /* All sources failed: empty series (renders --) + 5min backoff. */
+        /* All sources failed: empty series (renders --); retry
+           in 1min while trading, 5min otherwise. */
         sparkCache.set(q.symbol, {
-          at: Date.now(), ttl: 300000, points: [], label: null, base: null
+          at: Date.now(), ttl: trading ? 60000 : 300000,
+          points: [], times: [], label: null, base: null, dateKey: "", time: null
         });
       }
       applySparkCache(q);
@@ -2724,6 +3041,7 @@ function refresh(forceFutures) {
   });
   var all = watchItems.concat(indexItems);
   return fetchTencent(all).then(function (quotes) {
+    if (quotes.size > 0) state.lastQuoteAt = Date.now();
     var futuresPromise = quotes.has("us:NQ")
       ? Promise.resolve(quotes.get("us:NQ"))
       : fetchFutures(forceFutures);
@@ -2816,6 +3134,15 @@ function refresh(forceFutures) {
           state.hasData = true;
         }
         state.fetching = false;
+        /* Seed sparklines from cache before the first render of
+           this poll: fresh quote objects start with spark=[],
+           and rendering them first blanked every sparkline to
+           -- until the enrichment landed (the whole refetch,
+           when a refetch was in flight). */
+        watchQuotes.forEach(function (q) { applySparkCache(q); });
+        /* Record this poll's price as a live tick on each trading
+           row's sparkline tail before rendering (see sparkTicks). */
+        watchQuotes.forEach(function (q) { recordSparkTick(q, session); });
         renderAll();
         /* Enrichments (sparkline / close line / 250d high) resolve
            from caches fast; re-render when they land. Sparklines run
@@ -3033,26 +3360,90 @@ function displayQuotes() {
   }
   return rows;
 }
-function sparklineHtml(points, prevClose, up) {
+/* Previous live-dot height (%) per symbol, so each re-render can
+   start the dot where it was and glide it to the new price
+   instead of teleporting (the table body is rebuilt per poll). */
+var sparkDotPrevY = new Map();
+function sparklineHtml(points, prevClose, up, live, symbol, market) {
   if (!points || points.length < 2) return '<span class="spark-empty">--</span>';
-  var w = 88, h = 28;
-  var min = Math.min.apply(null, points.concat(prevClose !== null ? [prevClose] : []));
-  var max = Math.max.apply(null, points.concat(prevClose !== null ? [prevClose] : []));
-  var span = max - min || 1;
+  /* Reference style (Futu/Tonghuashun mini 分时, owner screenshots
+     2026-12-17): x spans the whole trading session, so mid-session
+     the curve sits in the left portion with empty space after it;
+     the 昨收 dashed baseline runs the full width; the y domain
+     always includes 昨收 and the day's high/low with a minimum
+     span, so a big gainer's curve rides above a low baseline and
+     a flat stock hugs the baseline instead of being auto-scaled
+     to fill the chart. Pale gradient area fill under the curve. */
+  var w = 112, h = 36;
+  var values = points.map(function (p) { return p.v; });
+  var last = values[values.length - 1];
+  var lo = Math.min.apply(null, values.concat(prevClose !== null ? [prevClose] : []));
+  var hi = Math.max.apply(null, values.concat(prevClose !== null ? [prevClose] : []));
+  var anchor = prevClose !== null ? prevClose : last;
+  var span = Math.max(hi - lo, anchor * 0.012); /* >=1.2% of 昨收 */
+  var mid = (lo + hi) / 2;
+  var min = mid - span / 2, max = mid + span / 2;
+  var padY = span * 0.07;
+  min -= padY; max += padY; span = max - min;
+  var padL = 1.5, padR = 4; /* room for the live dot at the close */
+  function x(p, i) {
+    var frac = typeof p.m === "number"
+      ? sparkSessionFraction(market, p.m)
+      : i / (points.length - 1);
+    return padL + frac * (w - padL - padR);
+  }
   function y(v) { return h - 3 - ((v - min) / span) * (h - 6); }
-  var coords = points.map(function (v, i) {
-    return ((i / (points.length - 1)) * (w - 4) + 2).toFixed(1) + "," + y(v).toFixed(1);
+  var coords = points.map(function (p, i) {
+    return x(p, i).toFixed(1) + "," + y(p.v).toFixed(1);
   });
   var color = up ? "#dc2626" : "#16a34a";
-  var baseY = prevClose !== null ? y(prevClose) : h / 2;
-  return '<svg class="spark-svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + " " + h + '"' +
-    ' preserveAspectRatio="none" role="img" aria-label="分时走势图">' +
-    '<line x1="0" y1="' + baseY.toFixed(1) + '" x2="' + w + '" y2="' + baseY.toFixed(1) + '"' +
-    ' stroke="#f59e0b" stroke-width="1" stroke-dasharray="2,2" />' +
-    '<polygon points="2,' + (h - 2) + " " + coords.join(" ") + " " + (w - 2) + "," + (h - 2) + '"' +
-    ' fill="' + (up ? "rgba(220,38,38,0.10)" : "rgba(22,163,74,0.10)") + '" />' +
-    '<polyline points="' + coords.join(" ") + '" fill="none" stroke="' + color + '" stroke-width="1.5" />' +
+  var baseY = prevClose !== null ? y(prevClose) : h - 3;
+  var gradId = "sparkGrad-" +
+    String(symbol || "x").replace(/[^a-zA-Z0-9]/g, "-") + (up ? "-u" : "-d");
+  var firstX = x(points[0], 0), lastX = x(points[points.length - 1], points.length - 1);
+  var svg = '<svg class="spark-svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + " " + h + '"' +
+    ' preserveAspectRatio="none" role="img" aria-label="分时走势图' + (live ? "（实时）" : "") + '">' +
+    '<defs><linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0%" stop-color="' + color + '" stop-opacity="0.30" />' +
+    '<stop offset="100%" stop-color="' + color + '" stop-opacity="0.03" />' +
+    "</linearGradient></defs>" +
+    (prevClose !== null
+      ? '<line x1="0" y1="' + baseY.toFixed(1) + '" x2="' + w + '" y2="' + baseY.toFixed(1) + '"' +
+        ' stroke="#9ca3af" stroke-width="1" stroke-dasharray="3,3" />'
+      : "") +
+    '<polygon points="' + firstX.toFixed(1) + "," + baseY.toFixed(1) + " " +
+      coords.join(" ") + " " + lastX.toFixed(1) + "," + baseY.toFixed(1) + '"' +
+    ' fill="url(#' + gradId + ')" />' +
+    '<polyline points="' + coords.join(" ") + '" fill="none" stroke="' + color +
+    '" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />' +
     "</svg>";
+  if (!live) return '<span class="spark-wrap">' + svg + "</span>";
+  var dotLeft = (lastX / w) * 100;
+  var dotTop = (y(last) / h) * 100;
+  var fromTop = symbol && sparkDotPrevY.has(symbol)
+    ? sparkDotPrevY.get(symbol) : dotTop;
+  /* Negative delay keeps the pulse phase continuous across the
+     per-poll DOM rebuild instead of restarting it every 5s. */
+  var pulseDelay = -(Date.now() % 1600);
+  return '<span class="spark-wrap">' + svg +
+    '<span class="spark-live-dot" data-spark-symbol="' + esc(symbol || "") + '"' +
+    ' data-y="' + dotTop.toFixed(2) + '"' +
+    ' style="left:' + dotLeft.toFixed(2) + "%;top:" + fromTop.toFixed(2) +
+    "%;background:" + color + ";color:" + color +
+    ";--pulse-delay:" + pulseDelay + 'ms"></span></span>';
+}
+/* After each table render, glide live dots from their previous
+   height to the new price's height. */
+function animateSparkDots() {
+  var dots = document.querySelectorAll(".spark-live-dot");
+  dots.forEach(function (dot) {
+    var target = Number.parseFloat(dot.getAttribute("data-y"));
+    if (!Number.isFinite(target)) return;
+    void dot.offsetHeight; /* commit the start position first */
+    dot.style.top = target + "%";
+    var symbol = dot.getAttribute("data-spark-symbol");
+    if (symbol) sparkDotPrevY.set(symbol, target);
+  });
 }
 function quoteRowHtml(q) {
   var session = usSessionAt(Date.now());
@@ -3131,12 +3522,29 @@ function quoteRowHtml(q) {
     html += '<td data-label="涨跌幅"><span class="pct-pill ' + pctClass + '">' +
       fmtSigned(q.changePct, "%") + "</span></td>";
   }
+  var sparkLive = q.spark.length >= 2 && sparkIsLive(q, session);
+  var sparkUp = (q.changePct || 0) >= 0;
+  /* Live rows show the last quote poll's clock time with seconds
+     (ET for US rows, Beijing for A/HK), advancing every poll;
+     completed sessions keep 至HH:MM / 上一时段. */
+  var sparkLabelHtml = "";
+  if (sparkLive) {
+    var liveClock = fmtClock(state.lastQuoteAt || Date.now(),
+      q.market === "us" ? "America/New_York" : "Asia/Shanghai");
+    sparkLabelHtml = '<div class="sub-muted spark-live-label"' +
+      (q.sparkTime
+        ? ' title="分钟线至' + esc(q.sparkTime) + "，曲线末端圆点为实时价\""
+        : "") +
+      '><span class="spark-live-dot-inline" style="background:' +
+      (sparkUp ? "#dc2626" : "#16a34a") + '"></span>实时 ' + liveClock + "</div>";
+  } else if (q.sparkLabel && q.spark.length >= 2) {
+    sparkLabelHtml = '<div class="sub-muted">' + esc(q.sparkLabel) + "</div>";
+  }
   html += '<td data-label="分时走势" class="spark-cell">' +
-    sparklineHtml(q.spark,
+    sparklineHtml(sparkDisplayPoints(q, session),
       q.sparkBase !== null && q.sparkBase !== undefined ? q.sparkBase : q.prevClose,
-      (q.changePct || 0) >= 0) +
-    (q.sparkLabel && q.spark.length >= 2
-      ? '<div class="sub-muted">' + esc(q.sparkLabel) + "</div>" : "") +
+      sparkUp, sparkLive, q.symbol, q.market) +
+    sparkLabelHtml +
     "</td>";
   html += '<td data-label="开盘">' + fmtPrice(q.open) + "</td>";
   html += '<td data-label="最高"' +
@@ -3191,6 +3599,7 @@ function renderTable() {
       "</div><div>在上方搜索框输入代码或名称（如 600519、AAPL、腾讯控股），点「加入自选」即可添加。</div></div>";
   }
   $("table-empty").innerHTML = empty;
+  animateSparkDots();
 }
 function renderFooter() {
   var set = new Set();
@@ -3217,7 +3626,11 @@ function renderFooter() {
           "在数据源设置填入自己的 Tiingo Key 可启用夜盘实时）";
   $("footer-note").textContent =
     "数据来源：" + (sources.length > 0 ? sources.join("、") : "腾讯财经") + tail +
-    "。美股分时迷你图为最近一个常规交易时段的分钟走势（新浪财经分钟线）。" +
+    "。分时迷你图盘中每30秒更新分钟线（美股新浪财经、A股/港股腾讯财经），" +
+    "曲线末端脉冲圆点随每次行情刷新（默认每5秒）的最新价实时移动，" +
+    "图下「实时」时间为最近一次行情刷新时刻（美股为美东时间，A股/港股为北京时间），" +
+    "横轴为全天交易时段、虚线为昨收；" +
+    "非盘中显示最近一个常规交易时段走势，图下为最后一根分钟线时刻或标注「上一时段」。" +
     "距250日高点 = 现价（美股非盘中时段为收盘价）相对近250个交易日盘中最高价的涨跌幅。" +
     "纳指100/标普500当前 PE 为 PE-TTM（蛋卷基金/雪球口径，经代理每日自动更新，" +
     "美股数据通常滞后1天；纳指100数据日期 " + currentPeInfo("ndx").date +
