@@ -740,6 +740,42 @@ table.monitor-table { width: 100%; border-collapse: collapse; table-layout: fixe
       @media (min-width: 769px) and (max-width: 1180px) {
         .toolbar-left { flex-wrap: wrap; }
       }
+
+      /* ---------- 指数估值 (PE) ---------- */
+      .btn-valuation { border-color: #fde68a; color: #b45309; background: #fffbeb; }
+      .btn-valuation:hover { background: #fef3c7; }
+      .val-head { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px 22px; margin-bottom: 12px; }
+      .val-big { font-size: 38px; font-weight: 800; color: #111827; line-height: 1.1; font-variant-numeric: tabular-nums; }
+      .val-big-label { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); margin-bottom: 2px; }
+      .val-est { font-size: 13px; color: #374151; padding-bottom: 5px; font-variant-numeric: tabular-nums; }
+      .val-est strong { font-size: 17px; color: #b45309; }
+      .val-metrics { font-size: 12.5px; color: var(--text-secondary); margin-top: 3px; font-variant-numeric: tabular-nums; }
+      .val-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+      .val-tab { flex: 1; height: 40px; border: 1px solid #fde68a; background: #fffbeb; border-radius: 9px; font-size: 14px; font-weight: 600; color: #92400e; cursor: pointer; }
+      .val-tab.active { background: #b45309; border-color: #b45309; color: #fff; }
+      .val-ranges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+      .val-note { margin-top: 12px; font-size: 11.5px; color: var(--text-muted); line-height: 1.7; }
+      .val-note a { color: var(--blue); }
+      .val-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+      .val-table th { background: #f9fafb; text-align: right; padding: 8px 12px; font-size: 12px; color: #6b7280; border-bottom: 1px solid var(--border); }
+      .val-table th:first-child { text-align: left; }
+      .val-table td { text-align: right; padding: 7px 12px; font-size: 12.5px; border-bottom: 1px solid #f8fafc; }
+      .val-table td:first-child { text-align: left; color: #4b5563; }
+      @media (min-width: 1181px) {
+        /* one extra toolbar button: tighten so the row stays single-line */
+        .toolbar-left .btn { padding: 0 8px; }
+        .search-box-wrap { min-width: 130px; flex: 0 1 205px; }
+      }
+      @media (max-width: 768px) {
+        /* toolbar rows with the 估值 button: 3 + 3 + 2 */
+        .toolbar-left .btn:nth-child(5),
+        .toolbar-left .btn:nth-child(6),
+        .toolbar-left .btn:nth-child(7) { grid-column: span 2; }
+        .toolbar-left .btn:nth-child(8),
+        .toolbar-left .btn:nth-child(9) { grid-column: span 3; }
+        .val-big { font-size: 32px; }
+        .val-ranges .range-btn { flex: 1; padding: 0 2px; }
+      }
     </style>
   </head>
   <body>
@@ -788,6 +824,7 @@ table.monitor-table { width: 100%; border-collapse: collapse; table-layout: fixe
         <button type="button" class="btn" data-action="open-settings" id="settings-btn">⚙ 数据源设置</button>
         <button type="button" class="btn btn-history" data-action="open-history">📈 历史区间查询</button>
         <button type="button" class="btn btn-calc" data-action="open-calc">🧮 交易与涨跌幅计算器</button>
+        <button type="button" class="btn btn-valuation" data-action="open-valuation">📊 指数估值</button>
       </div>
       <div class="toolbar-right">
         <label for="auto-refresh">自动刷新</label>
@@ -876,6 +913,18 @@ table.monitor-table { width: 100%; border-collapse: collapse; table-layout: fixe
      Tencent day-K usBRK.B.N, Sina minute brk.b, Eastmoney trends
      secid 106.BRK_B (underscore), Tiingo tickers=brk-b (hyphen),
      proxy ?minute=brk.b. Typing plain BRK means BRK.B.
+   - 指数估值 (纳指100 / 标普500 tabs): current PE auto-fetched
+     daily from 蛋卷基金 (Xueqiu's fund arm) via the proxy
+     GET {proxy}/?pe=ndx | ?pe=sp500, because danjuanfunds.com
+     sends no CORS headers (verified 2026-12-17, incl.
+     Origin: null, so file:// cannot call it directly either)
+     and xueqiu.com itself 403s without a login session; Wind has
+     no public API. Monthly PE-TTM history stays an embedded
+     legulegu snapshot per index (蛋卷 exposes no public history
+     series), with source + data date labeled, plus a
+     clearly-labeled estimate from the live index level. A Worker
+     without a given ?pe= route silently falls back to that
+     index's dated snapshot value.
    Watchlist / order / refresh interval / proxy override / key live
    in localStorage on this device only. */
 
@@ -923,6 +972,363 @@ var COLUMNS = [
    clearing the input falls back here. The Tiingo key is never
    built in — each browser enters its own. */
 var DEFAULT_PROXY = "https://tiingo-proxy.502159277.workers.dev";
+
+/* ------------------------------------------- 指数估值 (PE-TTM) */
+/* No browser-direct live PE source exists for the index/QQQ
+   (verified 2026-12-17: Tencent usQQQ/usNDX PE field empty, Sina
+   gb_qqq PE 0.00, Eastmoney 105.QQQ / 100.NDX PE fields 0,
+   TradingView scanner price_earnings_ttm null; legulegu's series
+   API needs a same-site session + CSRF and sends no CORS headers,
+   so a static/file page cannot fetch it). The monthly PE-TTM
+   series below is therefore an embedded snapshot fetched at build
+   time (2026-12-17) from legulegu 纳斯达克100市盈率
+   (https://www.legulegu.com/stockdata/charts/2149): PE-TTM =
+   aggregate market cap / aggregate TTM earnings, mapped via QQQ,
+   month-end values 1990-05 .. 2026-11 plus the latest print
+   2026-12-15. Index points are legulegu's where present, filled
+   at month-ends from Tencent usNDX day-K closes (cross-checked,
+   max diff 0.7% in 2000-2002 rounding); 35 pre-2000 months have
+   no index point (null). Refreshing the history means re-fetching
+   the series and rebuilding this page — the panel labels the data
+   date and never presents the snapshot as live. The panel also
+   derives an estimated current PE from the live index level
+   (earnings held at the latest print), labeled 推算.
+   Current PE (added 2026-12-17): 蛋卷基金 index valuation
+   (https://danjuanfunds.com/djapi/index_eva/detail/NDX, no login)
+   publishes a daily NDX PE/PB/ROE/dividend-yield/PEG print
+   (24.2535 @ 2026-12-16 when verified; US data lags ~1 day), but
+   sends no Access-Control-Allow-Origin, so the browser cannot
+   fetch it directly (http(s) and file:// alike). It is therefore
+   fetched through the same Cloudflare Worker proxy as futures:
+   GET {proxy}/?pe=ndx (no Tiingo key) -> {pe, pb, roe, yield,
+   peg, date, source}; a raw danjuan JSON passthrough is also
+   parsed. Cached 6h in localStorage, never on the 5s quote poll;
+   failures back off 30min and silently keep the last cached value
+   or the embedded snapshot below, always with its date labeled.
+   蛋卷's pe_percentile / pe_over_history fields are deliberately
+   NOT shown: their direction could not be verified against the
+   published history (0.078 vs 0.922 for the same print), so the
+   percentile stays computed from the legulegu series and labeled
+   as such, rather than risk stating it backwards. */
+var NDX_PE_START_YM = "1990-05";
+var NDX_PE_LATEST_DATE = "2026-12-15";
+var NDX_PE_SNAPSHOT_DATE = "2026-12-17";
+var NDX_PE_VALUES = [
+24.27,24.27,30,24.85,21.43,19.02,19.02,16.23,16.23,16.23,21.4,21.4,21.71,21.71,20.46,20.46,20.46,20.09,20.09,21.72,
+21.72,24.17,25.94,29.46,29.46,29.46,29.75,29.75,29.97,28.05,28.05,31.53,31.53,30.22,30.22,25.58,25.58,25.58,25.02,24.22,
+24.22,24.22,25.86,25.86,26.48,26.48,21.17,21.17,18.84,18.84,18.84,17.6,17.6,17.44,17.44,17.44,17.48,17.48,17.48,20.72,
+20.72,20.72,23.06,23.06,24.23,24.23,22.72,22.72,22.72,21.8,21.8,21.8,22.86,22.86,23.72,23.72,25.35,25.35,28.18,30.57,
+30.57,30.57,33.52,33.52,33.4,36.08,36.08,36,36,36,32.85,30.65,32.27,32.27,35.14,35.14,34.94,34.94,34.94,40.2,
+36.57,40.94,44.33,46.72,46.72,56.32,56.32,51.83,54.29,46.47,46.47,54.06,54.06,47.73,55.08,57.72,60.53,66.75,71.87,64.9,
+54.25,59.3,63.67,57.15,49.46,46.09,42.95,40.3,34.55,34.55,34.55,26.8,26.8,34.98,38.04,44.22,37.36,45.15,55.7,64.56,
+69.82,64.6,78.19,79.81,73.98,52.23,49.25,41.16,38.51,38.51,38.83,45.6,45.6,40.68,40.68,46.27,50.17,50.17,52.1,54.49,
+54.49,49.11,49.11,44.53,42.3,39.21,37.07,34.57,34.57,34.57,33.87,30.99,30.99,30.99,30.94,30.94,30.06,30.06,27.58,27.58,
+27.58,26.61,26.61,26.61,26.61,26.61,26.6,25,23.9,23.34,23.31,23.27,21.61,23.7,22.71,23.77,24.88,23.53,24.33,23.86,
+26.79,26.34,26.5,24.98,25.79,25.87,23.28,23.96,25.2,26.69,24.91,24.39,21.54,20.42,20.48,22.04,23.36,21.16,21.3,21.57,
+19.13,16.01,14.22,18.48,18,17.03,21.16,23.85,24.56,29.59,32.11,32.55,32.63,31.65,33.55,18.64,17.45,18.23,16.29,16.64,
+15.41,13.35,14.31,13.57,12.78,13.59,13.55,13.31,13.7,14.11,13.8,14.19,14,13.17,13.38,12.69,11.92,13.15,12.79,12.69,
+13.18,14.01,14.71,13.6,12.61,13.06,13.62,14.28,14.42,14.44,14.61,14.18,14.56,14.6,15.02,14.99,15.48,15.11,15.64,15.56,
+13.9,14.59,15.06,15.55,15.24,16,12.38,12.33,12.86,12.29,12.43,13.04,13.66,14.02,14.63,13.08,12.81,13.71,17.41,17.74,
+18.11,18.19,18.99,17.68,18.02,20.04,20.11,20.94,19.51,19.15,20.4,19.76,20.59,19.51,20.89,21.07,22.44,22.1,22.15,22.39,
+21.87,22.78,21.99,22.59,23.42,22.24,23.16,23.58,23.55,22.26,22.68,22.79,26.54,26.17,25.13,23.75,25.06,25.32,23.86,25.25,
+25.17,21.66,21.61,17.5,19.1,19.62,20.4,21.46,19.66,21.16,21.69,21.25,21.55,22.48,23.37,22.89,23.57,22.18,21.03,24.22,
+25.71,27.85,29.9,33.2,31.56,30.55,33.91,32.9,33,32.96,29.68,31.42,31.03,28.09,28.87,30.07,27.03,29.16,29.69,28.76,
+26.31,25.09,26.53,22.98,22.6,22.09,24.86,23.56,22.25,23.14,24.4,22.19,26.31,26.18,28.55,28.69,30.87,30.26,31.41,30.9,
+29.33,27.44,30.36,32.04,28.25,29.74,30.09,29.85,31.73,33.69,32.66,33.02,35.02,34.72,36.54,34.94,35.71,34.72,31.85,33.95,
+31.74,33.73,34.55,32.84,32.64,35.3,34.89,33.62,33.28,33.35,32.43,31.96,33.81,33.83,31.6,29.16,30.06,26.16,28.53,24.16
+];
+var NDX_PE_INDEX = [
+236.15,null,223.38,193.62,null,172.56,192.66,200.53,232.43,250.12,null,263.65,279,null,272.15,null,287.54,292.5,null,330.86,
+338.31,null,323.05,307.86,null,301.23,310.89,299.26,313.19,null,350.96,360.19,null,null,359.42,339.95,null,366.13,null,372.65,
+382.72,null,386.76,398.28,413.99,412.17,382.96,null,378.85,360.3,null,397.9,393.85,413.05,404.82,null,405.33,432.5,447.15,null,
+488.1,538.03,568.88,576.77,null,598.78,593.72,null,591.82,622.83,null,666.73,692.39,null,659.69,null,663.57,737.58,null,832.37,
+921.6,850.5,797.1,874.7,null,957.3,1107,null,1097,1020,null,990.8,null,null,1221,1248,null,1337,1377,1140,
+1345,null,1558,1836,null,null,2106,2136,2090,2297,null,2397,2408,null,2967,3708,3570,4267,4398,3773.18,
+3347,3764,3609,4078,3570.61,3282,2507,2341.7,2593,1908,1573.25,1855,1800,1830.19,1684,1470,1168.37,1365,1596,1577,
+1550,1359,1452.81,1277,1208,1051.41,962.1,942.38,832.5,995.6,1116.1,984.4,983.1,1010,1019,1106.06,1197.89,1201.69,1276.94,1341.2,
+1303.7,1416.39,1424.25,1467.92,1493.08,1470.38,1438.41,1401.36,1466.22,1516.64,1400.39,1368.68,1412.74,1486.72,1571.5,1621.12,1519.63,1511.02,1482.53,1420.79,
+1542.63,1493.52,1605.14,1581.71,1601.66,1579.18,1672.56,1645.2,1710.58,1670.15,1703.77,1700.71,1579.58,1575.23,1509.43,1579.73,1654.13,1732.54,1791.25,1756.9,
+1792.28,1761.6,1772.36,1867.75,1928.19,1934.1,1932.06,1988.73,2091.11,2238.98,2089.1,2084.93,1841.42,1745.27,1781.93,1917.7,2032.57,1837.09,1849.15,1872.54,
+1594.63,1334.78,1185.75,1211.65,1180.25,1116.99,1237.01,1394.33,1435.57,1477.25,1603.36,1625.19,1718.99,1667.13,1767.43,1860.31,1741.04,1818.68,1958.34,2000.63,
+1852.39,1739.14,1864,1767.43,1998.04,2124.45,2117.33,2217.86,2281.91,2350.99,2338.99,2404.08,2372.54,2325.07,2362.81,2241.01,2139.18,2360.08,2295.2,2277.83,
+2467.95,2623.1,2755.27,2723.68,2524.87,2615.72,2642.53,2772.24,2799.19,2647.92,2677.88,2660.93,2731.53,2738.58,2818.69,2887.44,2981.76,2909.6,3090.19,3073.81,
+3218.2,3377.73,3487.82,3592,3521.92,3696.1,3595.74,3582.02,3736.82,3849.48,3892.5,4082.56,4049.44,4158.21,4337.79,4236.28,4148.43,4440.67,4333.69,4414.25,
+4508.25,4396.76,4588.91,4274.58,4181.06,4648.83,4664.51,4593.27,4279.17,4201.12,4483.66,4341.3,4523.89,4417.7,4730.23,4771.05,4875.7,4801.27,4810.81,4863.62,
+5116.77,5330.31,5436.23,5583.53,5788.8,5646.92,5880.33,5988.6,5979.3,6248.56,6365.56,6396.42,6949.99,6854.42,6581.13,6605.57,6967.73,7040.8,7231.98,7654.55,
+7627.65,6967.1,6949.01,6329.96,6906.84,7097.53,7378.77,7781.46,7127.96,7671.08,7848.78,7691,7749.45,8083.83,8403.68,8733.07,8991.51,8461.83,7813.5,9000.51,
+9555.53,10156.85,10905.88,12110.7,11418.06,11052.95,12268.32,12888.28,12925.38,12909.44,13091.44,13860.76,13686.51,14554.8,14959.9,15582.51,14689.62,15850.47,16135.92,16320.08,
+14930.05,14237.81,14838.49,12854.8,12642.1,11503.72,12947.97,12272.03,10971.22,11405.57,12030.06,10939.76,12101.93,12042.12,13181.35,13245.99,14254.09,15179.21,15757,15501.07,
+14715.24,14409.78,15947.87,16825.93,17137.24,18043.85,18254.69,17440.69,18536.65,19682.87,19362.43,19574.64,20060.69,19890.42,20930.37,21012.17,21478.05,20884.41,19278.45,19571.02,
+21340.99,22679.01,23218.12,23415.42,24679.99,25858.13,25434.89,25249.85,25552.39,24960.04,23740.19,27452.12,30333.18,30276.35,28274.2,29456.97,30408.5,28384.85,27065.43,25728.48
+];
+/* 标普500 history, same legulegu monthly method (fetched
+   2026-12-17 from https://www.legulegu.com/stockdata/charts/839,
+   keys sp500Pe / sp500UsMarketIndex): month-end PE-TTM
+   1995-01 .. 2026-12, latest print 24.69 @ 2026-12-16.
+   2026-11 has no published monthly PE print (null below) and is
+   excluded from chart/stats. Note the methodology gap vs 蛋卷
+   for this index: legulegu 24.69 vs 蛋卷 21.46 on 2026-12-16,
+   so the panel warns that the percentile (蛋卷 current placed
+   in the legulegu series) is only a rough reference. */
+var SPX_PE_START_YM = "1995-01";
+var SPX_PE_LATEST_DATE = "2026-12-16";
+var SPX_PE_SNAPSHOT_DATE = "2026-12-17";
+var SPX_PE_VALUES = [
+14.89,15.11,15.15,15.31,15.5,15.67,16.07,16.01,16.45,16.76,17.33,18.1,18.08,19.1,19.01,18.85,19.1,19.15,18.26,18.6,
+18.75,19,19.45,19.19,19.53,20.09,19.69,18.94,20.6,21.61,22.8,22.83,23.06,23.58,23.46,24.23,24.29,25.85,27.23,28.26,
+28.3,28.44,29.9,28,26.8,27.2,30.25,31.56,32.92,32.67,33.39,34,33.19,32.24,32.88,30.89,29.99,28.66,29.74,29.66,
+29.04,27.76,28.31,28.5,27.49,28.16,28.05,27.97,27.34,26.5,26.9,26.62,27.55,27.81,26.1,27.96,32.02,33.67,35.46,37.85,
+36.9,39.72,43.62,46.37,46.17,44.57,46.71,43.81,41.41,37.92,32.46,31.53,28.89,29.24,32.03,32.59,31.43,28.46,27.92,28.05,
+28.24,28.6,27.65,26.57,26.42,24.75,23.15,22.17,22.73,22.46,21.61,21.23,20.14,20.17,19.51,19.03,19.35,19.25,20.05,20.48,
+19.99,20.11,19.84,19.02,18.93,19,19,18.72,18.44,17.64,18.01,18.07,18.07,17.8,17.8,17.77,17.46,16.82,16.61,16.67,
+16.77,17.14,17.24,17.38,17.36,17.49,16.92,17.48,17.92,17.83,18.36,18.02,19.05,20.68,20.81,22.35,21.46,21.74,21.81,23.88,
+25.81,26.11,25.37,26.83,26.48,27.22,34.99,58.98,70.91,84.46,110.37,119.85,123.73,123.32,101.87,92.95,83.3,42.12,28.51,21.78,
+20.7,18.91,18.91,19.01,17.3,16.15,15.72,15.47,15.61,15.9,15.88,16.05,16.3,16.52,16.04,16.21,16.12,15.35,15.61,13.79,
+13.5,13.88,14.1,14.3,14.87,15.37,15.69,15.7,15.22,15.05,15.55,16.14,16.69,16.62,16.12,16.44,17.03,17.32,17.68,17.69,
+18.25,17.8,18.12,17.91,17.88,17.86,18.15,18.04,18.15,18.06,18.48,18.35,18.46,18.88,18.96,18.68,18.81,18.5,19.75,20.08,
+20.02,20.77,20.96,21.42,21.92,22.12,22.4,22.15,21.45,22.68,23.67,23.74,22.18,22.02,23.39,23.97,23.81,23.97,24.52,24.57,
+24.22,23.57,23.35,23.76,23.59,23.68,23.6,23.24,23.31,23.4,23.36,23.16,23.28,23.67,23.81,24.25,24.97,23.82,23.41,22.53,
+22.49,22.49,22.33,22.37,22.25,21.25,20.67,19.39,19.6,20.6,20.86,21.56,21.15,21.37,22.28,21.67,22.44,22.04,22.62,22.78,
+24.88,26.42,22.8,24.97,27.82,31.29,32.44,34.41,34.27,35.3,37.16,39.26,35.96,33.24,30.5,29.92,28.05,26.7,26.56,26.23,
+25.35,24.39,24.52,23.63,23.11,22.42,22.19,22.4,20.81,20.28,20.53,22.03,20.58,20.44,22.07,22.65,22.82,23.4,22.66,23.27,
+23.15,24.01,24.76,24.16,23.93,23.12,23.51,24.35,25.01,26.14,27.02,26.5,26.93,27.64,28.06,27.55,28.07,28.92,28.66,28.6,
+28.45,28.15,26.23,24.56,26.34,27.1,27.81,27.84,28.13,28.78,28.8,29.28,27.98,27.07,25.43,25.49,26.09,25.22,25.33,26.11,
+25.96,26.16,null,24.69
+];
+var SPX_PE_INDEX = [
+470.42,487.39,500.71,514.71,533.4,544.75,562.06,561.88,584.41,581.5,605.37,615.93,636.02,640.43,645.5,654.17,669.12,670.63,639.95,651.99,
+687.33,705.27,757.02,740.74,786.16,790.82,757.12,801.34,848.28,885.14,954.31,899.47,947.28,914.62,955.4,970.43,980.28,1049.34,1101.75,1111.75,
+1090.82,1133.84,1120.67,957.28,1017.01,1098.67,1163.63,1229.23,1279.64,1238.33,1286.37,1335.18,1301.84,1372.71,1328.72,1320.41,1282.71,1362.93,1388.91,1469.25,
+1394.46,1366.42,1498.58,1452.43,1420.6,1454.6,1430.83,1517.68,1436.51,1429.4,1314.95,1320.28,1366.01,1239.94,1160.33,1249.46,1255.82,1224.38,1211.23,1133.58,
+1040.94,1059.78,1139.45,1148.08,1130.2,1106.73,1147.39,1076.92,1067.14,989.82,911.62,916.07,815.28,885.76,936.31,879.82,855.7,841.15,848.18,916.92,
+963.59,974.5,990.31,1008.01,995.97,1050.71,1058.2,1111.92,1131.13,1144.94,1126.21,1107.3,1120.68,1140.84,1101.72,1104.24,1114.58,1130.2,1173.82,1211.92,
+1181.27,1203.6,1180.59,1156.85,1191.5,1191.33,1234.18,1220.33,1228.81,1207.01,1249.48,1248.29,1280.08,1280.66,1294.83,1310.61,1270.09,1270.2,1276.66,1303.82,
+1335.85,1377.94,1400.65,1418.3,1438.24,1406.82,1420.86,1482.37,1530.62,1503.35,1455.27,1473.99,1526.75,1549.38,1481.14,1468.36,1378.55,1330.63,1322.7,1385.59,
+1400.38,1280,1267.38,1282.83,1164.74,968.75,896.24,903.25,825.88,735.09,797.87,872.81,919.14,919.32,987.48,1020.62,1057.08,1036.19,1095.63,1115.1,
+1073.87,1104.49,1169.43,1186.69,1089.41,1030.71,1101.6,1049.33,1141.2,1183.26,1180.55,1257.64,1286.12,1327.22,1325.83,1363.61,1345.2,1320.64,1292.28,1218.89,
+1131.42,1253.3,1246.96,1257.6,1312.41,1365.68,1408.47,1397.91,1310.33,1362.16,1379.32,1406.58,1440.67,1412.16,1416.18,1426.19,1498.11,1514.68,1569.19,1597.57,
+1630.74,1606.28,1685.73,1632.97,1681.55,1756.54,1805.81,1848.36,1782.59,1859.45,1872.34,1883.95,1923.57,1960.23,1930.67,2003.37,1972.29,2018.05,2067.56,2058.9,
+1994.99,2104.5,2067.89,2085.51,2107.39,2063.11,2103.84,1972.18,1920.03,2079.36,2080.41,2043.94,1940.24,1932.23,2059.74,2065.3,2096.96,2098.86,2173.6,2170.95,
+2168.27,2126.15,2198.81,2238.83,2278.87,2363.64,2362.72,2384.2,2411.8,2423.41,2470.3,2471.65,2519.36,2575.26,2647.58,2673.61,2823.81,2713.83,2640.87,2648.05,
+2705.27,2718.37,2816.29,2901.52,2913.98,2711.74,2760.17,2506.85,2704.1,2784.49,2834.4,2945.83,2752.06,2941.76,2980.38,2926.46,2976.74,3037.56,3140.98,3230.78,
+3225.52,2954.22,2584.59,2912.43,3044.31,3100.29,3271.12,3500.31,3363,3269.96,3621.63,3756.07,3714.24,3811.15,3972.89,4181.17,4204.11,4297.5,4395.26,4522.68,
+4307.54,4605.38,4567,4766.18,4515.55,4373.94,4530.41,4131.93,4132.15,3785.38,4130.29,3955,3585.62,3871.98,4080.11,3839.5,4076.6,3970.15,4109.31,4169.48,
+4179.83,4450.38,4588.96,4507.66,4288.05,4193.8,4567.8,4769.83,4845.65,5096.27,5254.35,5035.69,5277.51,5460.48,5522.3,5648.4,5762.48,5705.45,6032.38,5881.63,
+6040.53,5954.5,5611.85,5569.06,5911.69,6204.95,6339.39,6460.26,6688.46,6840.2,6849.09,6845.5,6939.03,6878.88,6528.52,7209.01,7580.06,7499.36,7489.72,7686.14,
+7651.54,7580.07,7344.73,6974.08
+];
+
+/* Valuation panel config: one entry per index tab. History
+   series are stored separately and never mixed; percentile is
+   computed inside the selected index's own legulegu series.
+   snapshot = dated fallback shown until the proxy ?pe= route
+   answers (纳指: legulegu latest print; 标普: 蛋卷 print
+   21.4559 @ 2026-12-16, verified 2026-12-17, because the
+   legulegu print sits on a visibly different methodology). */
+var VAL_INDICES = {
+  ndx: {
+    key: "ndx", tab: "纳指100", name: "纳斯达克100", code: "NDX",
+    danjuanCode: "NDX", proxyParam: "ndx", lsKey: "stockpub_ndx_pe",
+    startYm: NDX_PE_START_YM, latestDate: NDX_PE_LATEST_DATE,
+    snapshotDate: NDX_PE_SNAPSHOT_DATE,
+    values: NDX_PE_VALUES, indexValues: NDX_PE_INDEX,
+    leguUrl: "https://www.legulegu.com/stockdata/charts/2149",
+    leguName: "乐咕乐股 · 纳斯达克100市盈率",
+    etfNote: "，经 QQQ ETF 映射",
+    indexNote: "，指数点位为乐咕乐股月末值、缺失月份以腾讯财经月末收盘补齐",
+    gapNote: "两口径数值接近但不完全一致，未拼成一条序列；",
+    snapshot: { pe: null, date: NDX_PE_LATEST_DATE, source: "乐咕乐股快照", metrics: null }
+  },
+  spx: {
+    key: "spx", tab: "标普500", name: "标普500", code: "SPX",
+    danjuanCode: "SP500", proxyParam: "sp500", lsKey: "stockpub_spx_pe",
+    startYm: SPX_PE_START_YM, latestDate: SPX_PE_LATEST_DATE,
+    snapshotDate: SPX_PE_SNAPSHOT_DATE,
+    values: SPX_PE_VALUES, indexValues: SPX_PE_INDEX,
+    leguUrl: "https://www.legulegu.com/stockdata/charts/839",
+    leguName: "乐咕乐股 · 标普500市盈率",
+    etfNote: "",
+    indexNote: "，指数点位为乐咕乐股月末值；2026-11 乐咕未发布月度 PE，该月未计入曲线与统计",
+    gapNote: "两口径差异较大：乐咕最新 PE 24.69（2026-12-16）明显高于蛋卷 21.46（同日），" +
+      "分位是把蛋卷当前值放入乐咕序列估算的，仅供粗略参考；",
+    snapshot: {
+      pe: 21.4559, date: "2026-12-16", source: "蛋卷基金快照",
+      metrics: { pb: 4.8566, roe: 0.2264, yield: 0.0117, peg: 1.4108 }
+    }
+  }
+};
+var VAL_INDEX_KEYS = ["ndx", "spx"];
+var valPointsCache = {};
+function valPoints(key) {
+  if (valPointsCache[key]) return valPointsCache[key];
+  var cfg = VAL_INDICES[key];
+  var y = Number(cfg.startYm.slice(0, 4));
+  var m = Number(cfg.startYm.slice(5, 7));
+  var pts = [];
+  cfg.values.forEach(function (pe, i) {
+    var ym = y + "-" + (m < 10 ? "0" : "") + m;
+    if (pe !== null && pe !== undefined) {
+      pts.push({
+        ym: ym,
+        label: i === cfg.values.length - 1 ? cfg.latestDate : ym + " 月末",
+        pe: pe,
+        index: cfg.indexValues[i]
+      });
+    }
+    m++;
+    if (m > 12) { m = 1; y++; }
+  });
+  valPointsCache[key] = pts;
+  return pts;
+}
+function valLatest(key) {
+  var pts = valPoints(key);
+  return pts[pts.length - 1];
+}
+
+/* Daily current PE via proxy ?pe=ndx | ?pe=sp500 (see comment
+   above). Per-index state: live = {pe, pb, roe, yield, peg,
+   date:"YYYY-MM-DD"} or null when nothing fetched yet (the
+   dated snapshot is shown instead). */
+var PE_CACHE_MS = 6 * 3600000;
+var PE_RETRY_MS = 30 * 60000;
+var peStates = {
+  ndx: { live: null, fetchedAt: 0, lastAttempt: 0, pending: false },
+  spx: { live: null, fetchedAt: 0, lastAttempt: 0, pending: false }
+};
+function peDateKey(item) {
+  /* Prefer the print timestamp (midnight Beijing of the data date);
+     fall back to the "MM-DD" string, inferring the year. */
+  var ts = Number(item && item.ts);
+  if (Number.isFinite(ts) && ts > 0) {
+    try {
+      var parts = {};
+      new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Shanghai", year: "numeric",
+        month: "2-digit", day: "2-digit"
+      }).formatToParts(new Date(ts)).forEach(function (p) {
+        parts[p.type] = p.value;
+      });
+      if (parts.year && parts.month && parts.day) {
+        return parts.year + "-" + parts.month + "-" + parts.day;
+      }
+    } catch (e) { /* fall through to the date string */ }
+  }
+  var d = String((item && item.date) || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  var m = d.match(/^(\d{1,2})-(\d{1,2})$/);
+  if (!m) return null;
+  var now = new Date();
+  var year = now.getFullYear();
+  var key = year + "-" + ("0" + m[1]).slice(-2) + "-" + ("0" + m[2]).slice(-2);
+  /* Early January showing a late-December print belongs to last year. */
+  if (Date.parse(key) > now.getTime() + 2 * 86400000) {
+    key = (year - 1) + key.slice(4);
+  }
+  return key;
+}
+function parseProxyPe(json, danjuanCode) {
+  if (!json || typeof json !== "object" || json.error) return null;
+  var item = json;
+  /* Accept a raw danjuan passthrough too: detail object, or the
+     full list payload with data.items[]. */
+  if (json.data && typeof json.data === "object") {
+    if (Array.isArray(json.data.items)) {
+      item = json.data.items.find(function (x) {
+        return x && x.index_code === danjuanCode;
+      }) || null;
+    } else {
+      item = json.data;
+    }
+  }
+  if (!item || typeof item !== "object") return null;
+  if (item.index_code && item.index_code !== danjuanCode) return null;
+  var pe = Number(item.pe);
+  if (!Number.isFinite(pe) || pe < 5 || pe > 100) return null;
+  var date = peDateKey(item);
+  if (!date) return null;
+  function opt(v, lo, hi) {
+    var n = Number(v);
+    return Number.isFinite(n) && n > lo && n < hi ? n : null;
+  }
+  return {
+    pe: pe,
+    pb: opt(item.pb, 0, 50),
+    roe: opt(item.roe, -1, 2),
+    yield: opt(item.yield != null ? item.yield : item.yeild, -0.1, 0.5),
+    peg: opt(item.peg, 0, 20),
+    date: date
+  };
+}
+function loadPeCaches() {
+  VAL_INDEX_KEYS.forEach(function (key) {
+    try {
+      var cache = JSON.parse(LS.get(VAL_INDICES[key].lsKey) || "null");
+      if (cache && cache.data) {
+        var data = parseProxyPe(cache.data, VAL_INDICES[key].danjuanCode);
+        if (data) {
+          peStates[key].live = data;
+          peStates[key].fetchedAt = Number(cache.at) || 0;
+        }
+      }
+    } catch (e) { /* no usable cache */ }
+  });
+}
+function currentPeInfo(key) {
+  var cfg = VAL_INDICES[key];
+  var st = peStates[key];
+  if (st.live) {
+    return {
+      pe: st.live.pe, date: st.live.date, live: true,
+      source: "蛋卷基金（雪球旗下）", metrics: st.live
+    };
+  }
+  return {
+    pe: cfg.snapshot.pe !== null ? cfg.snapshot.pe : valLatest(key).pe,
+    date: cfg.snapshot.date, live: false,
+    source: cfg.snapshot.source, metrics: cfg.snapshot.metrics
+  };
+}
+function resetPeAttempts() {
+  VAL_INDEX_KEYS.forEach(function (key) { peStates[key].lastAttempt = 0; });
+}
+/* Throttled per index: fresh cache (6h) or a recent failed
+   attempt (30min) makes this a no-op, so calling it from the 5s
+   refresh is safe. Any failure is silent — the dated
+   cache/snapshot stays on screen. A Worker that only knows
+   ?pe=ndx answers ?pe=sp500 with 400 missing tickers, which
+   lands here as a silent snapshot fallback until it is updated. */
+function fetchIndexPe(key) {
+  var cfg = VAL_INDICES[key];
+  var st = peStates[key];
+  if (st.pending || !state.tiingoProxy) return;
+  var now = Date.now();
+  if (st.live && now - st.fetchedAt < PE_CACHE_MS) return;
+  if (now - st.lastAttempt < PE_RETRY_MS) return;
+  st.pending = true;
+  st.lastAttempt = now;
+  var proxy = state.tiingoProxy;
+  fetchWithTimeout(proxy + "/?pe=" + cfg.proxyParam,
+    { headers: { Accept: "application/json" } }, 8000)
+    .then(function (res) {
+      if (!res.ok) return null; /* old Worker: 400 missing tickers */
+      return res.json().catch(function () { return null; });
+    })
+    .then(function (json) {
+      var data = parseProxyPe(json, cfg.danjuanCode);
+      if (!data) return;
+      st.live = data;
+      st.fetchedAt = Date.now();
+      LS.set(cfg.lsKey, JSON.stringify({ at: st.fetchedAt, data: data }));
+      renderFooter();
+      if (state.modal && state.modal.type === "valuation") renderValuation();
+    })
+    .catch(function () { /* keep cache/snapshot, no error UI */ })
+    .then(function () { st.pending = false; });
+}
+function fetchAllIndexPe() {
+  VAL_INDEX_KEYS.forEach(fetchIndexPe);
+}
 
 /* ------------------------------------------------- class-share codes */
 /* US class shares carry a dot (BRK.A / BRK.B / BF.B). Smartbox
@@ -2336,6 +2742,7 @@ function parseTypedCode(raw) {
 
 /* ---------------------------------------------------- refresh flow */
 function refresh(forceFutures) {
+  fetchAllIndexPe(); /* self-throttled (6h cache / 30min retry), silent */
   if (state.fetching) return Promise.resolve();
   state.fetching = true;
   renderToolbarState();
@@ -2838,6 +3245,12 @@ function renderFooter() {
     "数据来源：" + (sources.length > 0 ? sources.join("、") : "腾讯财经") + tail +
     "。美股分时迷你图为最近一个常规交易时段的分钟走势（新浪财经分钟线）。" +
     "距250日高点 = 现价（美股非盘中时段为收盘价）相对近250个交易日盘中最高价的涨跌幅。" +
+    "纳指100/标普500当前 PE 为 PE-TTM（蛋卷基金/雪球口径，经代理每日自动更新，" +
+    "美股数据通常滞后1天；纳指100数据日期 " + currentPeInfo("ndx").date +
+    (currentPeInfo("ndx").live ? "" : "（快照，自动抓取暂未成功）") +
+    "，标普500数据日期 " + currentPeInfo("spx").date +
+    (currentPeInfo("spx").live ? "" : "（快照，自动抓取暂未成功）") +
+    "；历史曲线为乐咕乐股月度口径，点「指数估值」看历史）。" +
     "行情可能存在延迟，休市时显示最近收盘数据。自选列表与设置保存在本机浏览器。仅供参考，不构成投资建议。";
 }
 function renderAll() {
@@ -2895,6 +3308,7 @@ function renderSettings() {
         "<li>美股盘前 04:00–09:30、盘后 16:00–20:00（美东）：显示盘前/盘后价（24h 行）</li>" +
         "<li>夜盘 20:00–04:00：无实时成交价，显示盘后价并标注，不冒充实时</li>" +
         "<li>纳指100期货：东方财富小型纳指当月连续（103.NQ00Y）直连；取不到时经代理获取，代理地址已默认填好，任何设备打开即可显示，全部取不到才显示 --</li>" +
+        "<li>纳指100/标普500当前 PE：经代理从蛋卷基金（雪球旗下）每日自动抓取（代理需支持 ?pe=ndx 与 ?pe=sp500 路由，无需 Tiingo Key，缓存6小时）；代理未更新或抓取失败时静默显示内嵌快照值并标注日期，历史曲线为乐咕乐股月度口径</li>" +
         "</ul></div>" +
       '<div class="compare-card' + (configured && !tiingoError ? " active" : "") + '">' +
         '<div class="t">Tiingo 24x5（经代理）' +
@@ -2970,7 +3384,7 @@ function saveTiingoSettings(proxyRaw, keyRaw) {
   state.tiingoError = null;
   state.tiingoStaleAt = null;
   state.tiingoLiveNow = false;
-  if (proxyChanged) futuresState.lastAttempt = 0;
+  if (proxyChanged) { futuresState.lastAttempt = 0; resetPeAttempts(); }
   if (!key) {
     setMsg(true, (fellBackToDefault
       ? "代理地址已恢复为默认地址（" + DEFAULT_PROXY + "），纳指100期货可直接显示。"
@@ -3031,6 +3445,7 @@ function clearTiingoSettings() {
   state.tiingoDataAt = null;
   state.tiingoLiveNow = false;
   futuresState.lastAttempt = 0;
+  resetPeAttempts();
   LS.set("stockpub_tiingo_key", "");
   LS.set("stockpub_tiingo_proxy", "");
   LS.set("stockpub_tiingo_cache", "");
@@ -3325,6 +3740,240 @@ function bindHistoryChart() {
   });
 }
 
+
+/* 指数估值 panel (纳指100 / 标普500 tabs) */
+var VAL_RANGES = [
+  { key: "1y", label: "近1年", months: 12 },
+  { key: "3y", label: "近3年", months: 36 },
+  { key: "5y", label: "近5年", months: 60 },
+  { key: "10y", label: "近10年", months: 120 },
+  { key: "all", label: "全部", months: 0 }
+];
+function openValuation() {
+  state.modal = { type: "valuation", index: "ndx", range: "10y", hover: null };
+  fetchAllIndexPe();
+  renderValuation();
+}
+function valRangePoints(key, rangeKey) {
+  var pts = valPoints(key);
+  var r = VAL_RANGES.find(function (x) { return x.key === rangeKey; }) || VAL_RANGES[3];
+  return r.months > 0 ? pts.slice(-(r.months + 1)) : pts;
+}
+function valStats(pts, currentPe) {
+  var vals = pts.map(function (p) { return p.pe; });
+  var sorted = vals.slice().sort(function (a, b) { return a - b; });
+  var hi = pts[0], lo = pts[0];
+  pts.forEach(function (p) {
+    if (p.pe > hi.pe) hi = p;
+    if (p.pe < lo.pe) lo = p;
+  });
+  var mid = Math.floor(sorted.length / 2);
+  var median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  var mean = vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
+  var below = vals.filter(function (v) { return v <= currentPe; }).length;
+  return {
+    hi: hi, lo: lo, median: median, mean: mean,
+    percentile: (below / vals.length) * 100
+  };
+}
+function renderValuation() {
+  var m = state.modal;
+  if (!m || m.type !== "valuation") return;
+  var key = VAL_INDICES[m.index] ? m.index : "ndx";
+  var cfg = VAL_INDICES[key];
+  var latest = valLatest(key);
+  var peInfo = currentPeInfo(key);
+  var pts = valRangePoints(key, m.range);
+  /* Percentile = where today's PE sits inside this index's own
+     legulegu monthly series (labeled as such below); 蛋卷's own
+     percentile fields are not shown because their direction is
+     unverified. The two indices are never mixed. */
+  var stats = valStats(pts, peInfo.pe);
+  var rangeLabel = (VAL_RANGES.find(function (x) { return x.key === m.range; }) || {}).label || "";
+  var live = state.indices.find(function (q) { return q.code === cfg.code; });
+  var estHtml = "";
+  if (live && live.price > 0 && latest.index > 0) {
+    var est = latest.pe * (live.price / latest.index);
+    estHtml = '<div class="val-est">按最新指数点位 ' + fmtPrice(live.price) +
+      ' 推算今日 PE 约 <strong>' + est.toFixed(1) + "</strong>（乐咕口径）" +
+      '<div class="sub-muted">推算 = ' + cfg.latestDate + " 乐咕 PE " + latest.pe.toFixed(2) +
+      " × 最新点位 ÷ 当日点位 " + fmtPrice(latest.index) +
+      "，假设 TTM 盈利不变，仅供参考</div></div>";
+  }
+  var metricsHtml = "";
+  if (peInfo.metrics) {
+    var lv = peInfo.metrics;
+    var bits = [];
+    if (lv.pb !== null && lv.pb !== undefined) bits.push("PB " + lv.pb.toFixed(2));
+    if (lv.roe !== null && lv.roe !== undefined) bits.push("ROE " + (lv.roe * 100).toFixed(1) + "%");
+    if (lv.yield !== null && lv.yield !== undefined) bits.push("股息率 " + (lv.yield * 100).toFixed(2) + "%");
+    if (lv.peg !== null && lv.peg !== undefined) bits.push("PEG " + lv.peg.toFixed(2));
+    if (bits.length > 0) {
+      metricsHtml = '<div class="val-metrics">' + bits.join(" · ") + "</div>";
+    }
+  }
+  var tabsHtml = '<div class="val-tabs" role="tablist" aria-label="选择指数">' +
+    VAL_INDEX_KEYS.map(function (k) {
+      var active = k === key;
+      return '<button type="button" role="tab" aria-selected="' + active +
+        '" class="val-tab' + (active ? " active" : "") +
+        '" data-action="val-index" data-index="' + k + '">' +
+        VAL_INDICES[k].tab + "</button>";
+    }).join("") + "</div>";
+  var body = tabsHtml +
+    '<div class="val-head">' +
+      '<div><div class="val-big-label">' + cfg.name + ' PE-TTM（' + peInfo.date + " · " +
+      peInfo.source + (peInfo.live ? "，每日更新" : "，自动抓取暂未成功") + '）</div>' +
+      '<div class="val-big">' + peInfo.pe.toFixed(2) + "</div>" + metricsHtml + "</div>" +
+      estHtml +
+    "</div>" +
+    '<div class="val-ranges" role="group" aria-label="历史区间">' +
+      VAL_RANGES.map(function (r) {
+        return '<button type="button" class="range-btn' + (m.range === r.key ? " active" : "") +
+          '" aria-pressed="' + (m.range === r.key) + '" data-action="val-range" data-range="' +
+          r.key + '">' + r.label + "</button>";
+      }).join("") +
+    "</div>" +
+    '<div class="hist-summary">' + rangeLabel + "实际范围 " + pts[0].ym + " ~ " + latest.ym +
+      " · " + pts.length + " 个月度点（月末值，最新一点为 " + cfg.latestDate + "）</div>" +
+    '<div class="stat-grid">' +
+      '<div class="stat-card"><div class="stat-label">当前PE分位（乐咕' + rangeLabel + '）</div>' +
+        '<div class="stat-val">' + stats.percentile.toFixed(0) + "%</div></div>" +
+      '<div class="stat-card"><div class="stat-label">区间最高</div>' +
+        '<div class="stat-val">' + stats.hi.pe.toFixed(2) +
+        ' <span class="stat-date">' + stats.hi.ym + "</span></div></div>" +
+      '<div class="stat-card"><div class="stat-label">区间最低</div>' +
+        '<div class="stat-val">' + stats.lo.pe.toFixed(2) +
+        ' <span class="stat-date">' + stats.lo.ym + "</span></div></div>" +
+      '<div class="stat-card"><div class="stat-label">区间中位数</div>' +
+        '<div class="stat-val">' + stats.median.toFixed(2) + "</div></div>" +
+      '<div class="stat-card"><div class="stat-label">区间平均</div>' +
+        '<div class="stat-val">' + stats.mean.toFixed(2) + "</div></div>" +
+    "</div>" +
+    '<div class="chart-legend">' +
+      '<span class="legend-item"><i class="legend-line" style="background:#b45309"></i>PE-TTM</span>' +
+      '<span class="legend-item"><i class="legend-line" style="background:#94a3b8"></i>区间中位数 ' +
+        stats.median.toFixed(2) + "</span>" +
+    "</div>" +
+    valChartHtml(pts, stats.median, cfg.name) +
+    '<div class="hist-table-wrap"><table class="val-table"><thead><tr>' +
+      "<th>月份</th><th>PE-TTM</th><th>" + cfg.name + "指数</th>" +
+      "</tr></thead><tbody>" +
+      valPoints(key).slice(-24).reverse().map(function (p) {
+        return "<tr><td>" + p.label + "</td><td><strong>" + p.pe.toFixed(2) + "</strong></td>" +
+          "<td>" + (p.index !== null ? fmtPrice(p.index) : "--") + "</td></tr>";
+      }).join("") +
+    "</tbody></table></div>" +
+    '<div class="val-note">当前 PE：蛋卷基金（雪球旗下）指数估值口径，经代理每日自动抓取' +
+      "（美股数据日期通常滞后1天，以上方标注日期为准；PB/ROE/股息率/PEG 同源）" +
+      (peInfo.live ? "。" : "；本次自动抓取暂未成功，上方暂显示" + peInfo.source +
+        "值（" + peInfo.date + "），代理 Worker 更新支持 ?pe=" + cfg.proxyParam +
+        " 后会自动恢复每日更新。") +
+      "历史曲线与表格：乐咕乐股月度口径，PE-TTM = 成分股总市值 ÷ 总盈利（过去12个月" +
+      cfg.etfNote + "），" +
+      '来源：<a href="' + cfg.leguUrl + '" target="_blank" rel="noopener">' + cfg.leguName + "</a>" +
+      cfg.indexNote + "；该序列不支持浏览器跨域直连，" +
+      "为 " + cfg.snapshotDate + " 抓取的内嵌快照（数据截至 " + cfg.latestDate +
+      "），历史部分不会自动更新。" + cfg.gapNote +
+      "分位 = 当前 PE 在所选区间乐咕月度序列中 ≤ 当前值的月度点占比。" +
+      "不同机构口径（盈利定义、成分处理）数值会有差异。仅供参考，不构成投资建议。</div>";
+  $("modal-root").innerHTML = modalShell("指数估值", "modal-wide", "📊 指数估值 · 历史 PE", body);
+  bindValChart();
+}
+var valChartCtx = null;
+function valChartHtml(pts, median, indexName) {
+  if (pts.length < 2) { valChartCtx = null; return ""; }
+  var W = 820, H = 300, padL = 52, padR = 20, padT = 18, padB = 28;
+  var plotW = W - padL - padR, plotH = H - padT - padB;
+  var vals = pts.map(function (p) { return p.pe; });
+  var min = Math.min.apply(null, vals);
+  var max = Math.max.apply(null, vals);
+  var span = (max - min) || 1;
+  min -= span * 0.06; max += span * 0.06; span = max - min;
+  function x(i) { return padL + (i / (pts.length - 1)) * plotW; }
+  function y(v) { return padT + (1 - (v - min) / span) * plotH; }
+  valChartCtx = { pts: pts, W: W, H: H, padL: padL, padT: padT, padB: padB, plotW: plotW, x: x, y: y, indexName: indexName };
+  var svg = '<svg class="hist-chart" viewBox="0 0 ' + W + " " + H + '" aria-hidden="true">';
+  [0, 1, 2, 3, 4].forEach(function (g) {
+    var v = max - (span / 4) * g;
+    var gy = y(v);
+    svg += '<line x1="' + padL + '" y1="' + gy + '" x2="' + (W - padR) + '" y2="' + gy +
+      '" stroke="#f1f5f9" stroke-width="1" />' +
+      '<text x="' + (padL - 6) + '" y="' + (gy + 4) + '" text-anchor="end" font-size="11" fill="#9ca3af">' +
+      v.toFixed(0) + "</text>";
+  });
+  svg += '<line x1="' + padL + '" y1="' + y(median) + '" x2="' + (W - padR) + '" y2="' + y(median) +
+    '" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="5,4" />';
+  svg += '<polyline points="' + pts.map(function (p, i) {
+    return x(i).toFixed(1) + "," + y(p.pe).toFixed(1);
+  }).join(" ") + '" fill="none" stroke="#b45309" stroke-width="1.8" />';
+  var last = pts[pts.length - 1];
+  svg += '<circle cx="' + x(pts.length - 1) + '" cy="' + y(last.pe) +
+    '" r="4" fill="#b45309" stroke="#fff" stroke-width="2" />';
+  svg += '<text x="' + (x(pts.length - 1) - 2) + '" y="' + (y(last.pe) - 9) +
+    '" text-anchor="end" font-size="12" font-weight="700" fill="#b45309">' +
+    last.pe.toFixed(2) + "</text>";
+  [0, 0.2, 0.4, 0.6, 0.8, 1].forEach(function (f) {
+    var i = Math.min(pts.length - 1, Math.round(f * (pts.length - 1)));
+    svg += '<text x="' + x(i) + '" y="' + (H - 8) +
+      '" text-anchor="middle" font-size="11" fill="#9ca3af">' +
+      (pts.length > 130 ? pts[i].ym.slice(0, 4) : pts[i].ym) + "</text>";
+  });
+  svg += '<g id="val-chart-overlay"></g></svg>';
+  return '<div class="chart-wrap" id="val-chart-wrap" tabindex="0" role="img" aria-label="' +
+    indexName + "历史市盈率走势图，悬停或触摸查看某月 PE 与指数点位" + '">' +
+    svg + '<div class="chart-tooltip" id="val-chart-tooltip" style="display:none"></div></div>';
+}
+function updateValHover(idx) {
+  var m = state.modal;
+  if (!m || m.type !== "valuation" || !valChartCtx) return;
+  m.hover = idx;
+  var overlay = $("val-chart-overlay");
+  var tip = $("val-chart-tooltip");
+  if (!overlay || !tip) return;
+  if (idx === null || !valChartCtx.pts[idx]) {
+    overlay.innerHTML = "";
+    tip.style.display = "none";
+    return;
+  }
+  var p = valChartCtx.pts[idx];
+  overlay.innerHTML =
+    '<line x1="' + valChartCtx.x(idx) + '" y1="' + valChartCtx.padT + '" x2="' + valChartCtx.x(idx) +
+    '" y2="' + (valChartCtx.H - valChartCtx.padB) + '" stroke="#94a3b8" stroke-width="1" stroke-dasharray="4,3" />' +
+    '<circle cx="' + valChartCtx.x(idx) + '" cy="' + valChartCtx.y(p.pe) +
+    '" r="4.5" fill="#b45309" stroke="#fff" stroke-width="2" />';
+  var tipLeftPct = (valChartCtx.x(idx) / valChartCtx.W) * 100;
+  tip.style.display = "block";
+  tip.style.left = tipLeftPct + "%";
+  tip.style.transform = tipLeftPct > 52 ? "translateX(calc(-100% - 14px))" : "translateX(14px)";
+  tip.innerHTML =
+    '<div class="chart-tooltip-date">' + p.label + "</div>" +
+    "<div>PE-TTM: " + p.pe.toFixed(2) + "</div>" +
+    "<div>" + valChartCtx.indexName + ": " + (p.index !== null ? fmtPrice(p.index) : "--") + "</div>";
+}
+function bindValChart() {
+  var wrap = $("val-chart-wrap");
+  if (!wrap || !valChartCtx) return;
+  function pick(clientX) {
+    var rect = wrap.getBoundingClientRect();
+    if (rect.width === 0) return;
+    var vx = ((clientX - rect.left) / rect.width) * valChartCtx.W;
+    var idx = Math.round(((vx - valChartCtx.padL) / valChartCtx.plotW) * (valChartCtx.pts.length - 1));
+    updateValHover(Math.max(0, Math.min(valChartCtx.pts.length - 1, idx)));
+  }
+  wrap.addEventListener("pointermove", function (e) { pick(e.clientX); });
+  wrap.addEventListener("pointerdown", function (e) { pick(e.clientX); });
+  wrap.addEventListener("pointerleave", function (e) {
+    if (e.pointerType === "mouse") updateValHover(null);
+  });
+  wrap.addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    var delta = e.key === "ArrowRight" ? 1 : -1;
+    var base = state.modal.hover != null ? state.modal.hover : valChartCtx.pts.length - 1;
+    updateValHover(Math.max(0, Math.min(valChartCtx.pts.length - 1, base + delta)));
+  });
+}
 
 /* calculator */
 function numInput(v) {
@@ -3818,6 +4467,22 @@ document.addEventListener("click", function (e) {
       break;
     }
     case "open-calc": openCalc(); break;
+    case "open-valuation": openValuation(); break;
+    case "val-index":
+      if (m && m.type === "valuation") {
+        m.index = el.getAttribute("data-index");
+        m.hover = null;
+        fetchAllIndexPe();
+        renderValuation();
+      }
+      break;
+    case "val-range":
+      if (m && m.type === "valuation") {
+        m.range = el.getAttribute("data-range");
+        m.hover = null;
+        renderValuation();
+      }
+      break;
     case "close-modal": closeModal(); break;
     case "category":
       state.category = el.getAttribute("data-cat");
@@ -4087,6 +4752,7 @@ document.addEventListener("visibilitychange", function () {
 });
 
 /* ------------------------------------------------------------ init */
+loadPeCaches();
 renderAll();
 refresh(true);
 schedulePoll();
