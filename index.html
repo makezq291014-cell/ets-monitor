@@ -775,7 +775,7 @@ table.monitor-table { width: 100%; border-collapse: collapse; table-layout: fixe
         <div class="search-box-wrap">
           <input type="text" class="search-input" id="search-input"
             aria-label="搜索股票代码或名称"
-            placeholder="代码 / 名称：如 600519、NVDA、00700"
+            placeholder="代码 / 名称：如 600519、NVDA、BRK.B、伯克希尔"
             autocomplete="off" />
           <div id="search-dropdown"></div>
         </div>
@@ -845,23 +845,39 @@ table.monitor-table { width: 100%; border-collapse: collapse; table-layout: fixe
      returns one closing point for US tickers outside the regular
      session, so the US sparkline falls back to Sina
      US_MinKService minute bars (JSONP), then Eastmoney trends2,
-     then the user proxy's ?minute=<code> (see attachSpark).
+     then the proxy's ?minute=<code> (default proxy built in) (see attachSpark).
    - NQ futures (real CME E-mini Nasdaq-100, never the cash index):
      Tencent does not carry hf_NQ (only hf_ES/hf_GC/hf_CL etc.) and
      Sina hf_NQ 403s browsers without a Sina referer, Yahoo NQ=F has
      no CORS. Browser-direct chain: Eastmoney JSONP secid=103.NQ00Y
      （小型纳指当月连续；113 was wrong and always failed), then the
-     user's own proxy GET {proxy}/?futures=nq (no Tiingo key; needs
-     the updated Worker), then Sina script as a last attempt. All
-     failing shows -- honestly.
+     proxy GET {proxy}/?futures=nq (no Tiingo key), then Sina script
+     as a last attempt. All failing shows -- honestly.
+   - The proxy address defaults to DEFAULT_PROXY (the owner's own
+     Cloudflare Worker, built in at the owner's request) so NQ
+     futures and the ?minute= sparkline backup work on any device
+     with no setup. 数据源设置 can override it with another Worker;
+     clearing the box falls back to the default. An empty stored
+     proxy value means "use the default".
    - Tiingo has no CORS headers, so the browser cannot call it
-     directly. Night (24x5) prices go through the user's own
-     Cloudflare Worker proxy (address + Tiingo key, both entered in
-     数据源设置 and stored only in this browser's localStorage; the
-     key is sent only to that proxy). Without both, the page falls
-     back to Tencent pre/post prices and labels night honestly.
-   Watchlist / order / refresh interval / proxy / key live in
-   localStorage on this device only. */
+     directly. Night (24x5) prices go through the proxy above, but
+     the Tiingo key is never built in: each browser must enter its
+     own key in 数据源设置 (stored only in that browser's
+     localStorage, sent only to the current proxy address). Without
+     a key, the page falls back to Tencent pre/post prices and
+     labels night honestly; futures still work via the default
+     proxy.
+   - Class shares keep their dot in the stored code (BRK.A / BRK.B /
+     BF.B): smartbox returns brk.a.n / brk.b.n, so only the exchange
+     suffix (.n/.oq/.am/.ps) is stripped, never the class letter.
+     Per-source spellings (verified 2026-12-16): Tencent quote and
+     minute usBRK.B (quote read from the minute/query qt array,
+     because qt.gtimg.cn script output v_usBRK.B=... is invalid JS),
+     Tencent day-K usBRK.B.N, Sina minute brk.b, Eastmoney trends
+     secid 106.BRK_B (underscore), Tiingo tickers=brk-b (hyphen),
+     proxy ?minute=brk.b. Typing plain BRK means BRK.B.
+   Watchlist / order / refresh interval / proxy override / key live
+   in localStorage on this device only. */
 
 var MARKET_LABEL = { sh: "沪市", sz: "深市", us: "美股", hk: "港股" };
 var SESSION_LABEL = { pre: "盘前", regular: "盘中", post: "盘后", night: "夜盘", closed: "休市" };
@@ -900,6 +916,39 @@ var COLUMNS = [
   { key: "drawdownPct", label: "距250日高点", width: 158 }
 ];
 
+/* Default Cloudflare Worker proxy (owner's own, built in at the
+   owner's request): NQ futures (?futures=nq) and the US sparkline
+   backup (?minute=) need no Tiingo key, so they work on any device
+   with no setup. A custom proxy saved in 数据源设置 overrides this;
+   clearing the input falls back here. The Tiingo key is never
+   built in — each browser enters its own. */
+var DEFAULT_PROXY = "https://tiingo-proxy.502159277.workers.dev";
+
+/* ------------------------------------------------- class-share codes */
+/* US class shares carry a dot (BRK.A / BRK.B / BF.B). Smartbox
+   appends the exchange after it (brk.b.n = BRK.B on NYSE), so
+   parsing strips only a known exchange suffix and keeps the class
+   letter — splitting on the first dot used to turn both Berkshire
+   classes into a nonexistent plain BRK. */
+var US_EXCHANGE_SUFFIXES = { n: 1, oq: 1, am: 1, ps: 1, pk: 1 };
+/* Tickers that only exist as classes: plain BRK means the liquid
+   B share, matching what most quote sites default to. */
+var US_CODE_ALIAS = { BRK: "BRK.B" };
+function normalizeUsCode(code) {
+  var c = String(code || "").trim().toUpperCase().replace(/-/g, ".");
+  return US_CODE_ALIAS[c] || c;
+}
+/* 伯克希尔 (BRK.A) / 伯克希尔b (BRK.B) -> 伯克希尔A / 伯克希尔B, so the
+   two classes are told apart in search results and rows. Names that
+   already carry the class （百富门-B) are left alone. */
+function classShareName(name, code) {
+  var cls = String(code || "").split(".")[1] || "";
+  if (!name || !/^[A-Z]$/.test(cls)) return name;
+  if (name.slice(-1) === cls) return name;
+  if (name.slice(-1).toUpperCase() === cls) return name.slice(0, -1) + cls;
+  return name + cls;
+}
+
 /* ---------------------------------------------------------- storage */
 var LS = {
   get: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
@@ -914,10 +963,20 @@ function loadWatchlist() {
   try {
     var arr = JSON.parse(raw);
     if (Array.isArray(arr)) {
+      var seen = new Set();
       return arr.filter(function (w) {
         return w && w.symbol && w.market && w.code;
       }).map(function (w) {
-        return { symbol: w.symbol, market: w.market, code: w.code, name: w.name || w.code };
+        /* Migrate class shares stored before the dot was kept
+           (us:BRK / us:BRK-B -> us:BRK.B) and dedupe the result. */
+        var code = w.market === "us" ? normalizeUsCode(w.code) : w.code;
+        var name = w.name || code;
+        if (w.market === "us") name = classShareName(name, code);
+        return { symbol: w.market + ":" + code, market: w.market, code: code, name: name };
+      }).filter(function (w) {
+        if (seen.has(w.symbol)) return false;
+        seen.add(w.symbol);
+        return true;
       });
     }
   } catch (e) { /* fall through */ }
@@ -934,7 +993,9 @@ var state = {
   fetching: false,
   quoteError: null,
   tiingoKey: LS.get("stockpub_tiingo_key") || "",
-  tiingoProxy: LS.get("stockpub_tiingo_proxy") || "",
+  /* No saved override (or a cleared one) -> default proxy, so
+     futures show on any device without opening settings. */
+  tiingoProxy: LS.get("stockpub_tiingo_proxy") || DEFAULT_PROXY,
   tiingoError: null,
   tiingoStaleAt: null,   /* epoch of newest Tiingo row when too old to call live */
   tiingoDataAt: null,    /* epoch of newest fresh Tiingo row applied */
@@ -1138,10 +1199,14 @@ function fetchJson(url, timeoutMs) {
     });
 }
 
-/* Tencent batch quotes. items: [{symbol,market,code,name,tc,isIndex}] */
-function parseTencentBody(item, body) {
-  var f = body.split("~");
-  var q = blankQuote(item.symbol, item.market, item.code, f[1] || item.name, "腾讯财经");
+/* Tencent batch quotes. items: [{symbol,market,code,name,tc,isIndex}]
+   The same field layout arrives two ways: qt.gtimg.cn script bodies
+   (amount in 万元， scale 10000) and the ifzq JSON qt array used for
+   dotted tickers (amount in raw currency, scale 1). */
+function parseTencentFields(item, f, amountScale) {
+  var name = f[1] || item.name;
+  if (item.market === "us") name = classShareName(name, item.code);
+  var q = blankQuote(item.symbol, item.market, item.code, name, "腾讯财经");
   q.price = num(f[3]);
   q.prevClose = num(f[4]);
   q.open = num(f[5]);
@@ -1154,8 +1219,8 @@ function parseTencentBody(item, body) {
   q.changePct = num(f[32]);
   q.high = num(f[33]);
   q.low = num(f[34]);
-  var amtWan = num(f[37]);
-  q.amount = amtWan === null ? null : amtWan * 10000;
+  var amt = num(f[37]);
+  q.amount = amt === null ? null : amt * amountScale;
   var capYi = num(f[45]); /* 亿元 */
   q.marketCap = capYi === null || capYi <= 0 ? null : capYi * 1e8;
   /* US extended-hours price （盘前/盘后价）; frozen at the post-session
@@ -1168,11 +1233,30 @@ function parseTencentBody(item, body) {
   }
   return null;
 }
+function parseTencentBody(item, body) {
+  return parseTencentFields(item, body.split("~"), 10000);
+}
+/* Dotted tickers (BRK.B) cannot use qt.gtimg.cn: its script answer
+   v_usBRK.B="..." is invalid JS and never lands on window. The ifzq
+   minute/query JSON for code=usBRK.B carries the same quote fields
+   in its qt array (verified for BRK.A / BRK.B / BF.B), so read the
+   quote from there; one small request per dotted row per poll. */
+function fetchDottedQuote(item) {
+  var tc = item.tc || tencentCode(item.market, item.code);
+  return ifzqFetch("/appstock/app/minute/query?code=" + encodeURIComponent(tc))
+    .then(function (json) {
+      var node = json && json.data ? json.data[tc] : null;
+      var f = node && node.qt ? node.qt[tc] : null;
+      if (!Array.isArray(f) || f.length < 35) return null;
+      return parseTencentFields(item, f, 1);
+    })
+    .catch(function () { return null; });
+}
 function fetchTencent(items) {
   var out = new Map();
   if (items.length === 0) return Promise.resolve(out);
-  /* Dotted tickers (BRK.B) would make the returned script invalid JS;
-     isolate them in their own request so the batch survives. */
+  /* Dotted tickers (BRK.B) go through fetchDottedQuote above; the
+     rest batch through qt.gtimg.cn as before. */
   var normal = items.filter(function (i) { return (i.tc || tencentCode(i.market, i.code)).indexOf(".") < 0; });
   var dotted = items.filter(function (i) { return (i.tc || tencentCode(i.market, i.code)).indexOf(".") >= 0; });
   function oneBatch(batch) {
@@ -1195,9 +1279,14 @@ function fetchTencent(items) {
       });
     });
   }
-  return oneBatch(normal).then(function () {
-    return Promise.all(dotted.map(function (i) { return oneBatch([i]); }));
-  }).then(function () { return out; });
+  return Promise.all([
+    oneBatch(normal),
+    Promise.all(dotted.map(function (item) {
+      return fetchDottedQuote(item).then(function (q) {
+        if (q) out.set(item.symbol, q);
+      });
+    }))
+  ]).then(function () { return out; });
 }
 /* hf_ futures body: price,pct,bid,ask,high,low,time,prevSettle,open,...,date,name */
 function parseFuturesBody(item, body, source) {
@@ -1217,7 +1306,8 @@ function parseFuturesBody(item, body, source) {
 }
 
 /* NQ futures chain (throttled in fetchFutures): Eastmoney JSONP
-   103.NQ00Y -> user's proxy ?futures=nq -> Sina script. Real CME
+   103.NQ00Y -> proxy ?futures=nq (default proxy built in,
+   no key needed) -> Sina script. Real CME
    E-mini Nasdaq-100 only; every source failing shows --. */
 var futuresState = { lastAttempt: 0, quote: null };
 /* Eastmoney data object -> plain fields or null. Prices arrive as
@@ -1274,7 +1364,7 @@ function parseProxyFutures(json) {
     change: change, changePct: changePct,
     quoteTime: typeof json.time === "string" && json.time ? json.time : null,
     source: typeof json.source === "string" && json.source
-      ? json.source.slice(0, 24) : "自有代理"
+      ? json.source.slice(0, 24) : "代理"
   };
 }
 function futuresQuote(fields, source) {
@@ -1364,13 +1454,18 @@ function fetchFutures(force) {
 
 
 /* ------------------------------------------------------------ Tiingo */
-/* Tiingo 24x5 via the user's own Cloudflare Worker proxy, because
+/* Tiingo 24x5 via the Cloudflare Worker proxy (default built
+   in, overridable in settings), because
    Tiingo sends no CORS headers and a browser cannot call it directly.
    Proxy contract:
      GET {proxy}/?health=1            -> {"ok":true,...} + CORS
      GET {proxy}/?tickers=aapl,nvda   -> Tiingo JSON array passthrough,
         header Authorization: Token <key>, CORS added by the Worker.
-   The key is sent only to the proxy address the user entered.
+     Tiingo spells class shares with a hyphen (BRK-B, not BRK.B), so
+     tickers are hyphenated on the way out and row tickers mapped
+     back to the dotted code on the way in.
+   The key is never built in; it is entered per browser and sent
+   only to the current proxy address.
    Free tier: 50 req/hour, 1000/day. One batched request per 120s
    cache window (persisted, errors cached too), so the page's 5s
    polling only reads cache and never breaks the limit. */
@@ -1390,9 +1485,13 @@ function normalizeProxy(raw) {
   if (u.search || u.hash) return null;
   return (u.origin + u.pathname).replace(/\/+$/, "");
 }
+function tiingoTicker(code) { return String(code).replace(/\./g, "-"); }
+function codeFromTiingoTicker(ticker) {
+  return String(ticker).toUpperCase().replace(/-/g, ".");
+}
 function proxyTickersUrl(proxy, tickers) {
   var list = tickers.map(function (t) {
-    return encodeURIComponent(t.toLowerCase());
+    return encodeURIComponent(tiingoTicker(t).toLowerCase());
   }).join(",");
   return proxy + "/?tickers=" + list;
 }
@@ -1456,7 +1555,7 @@ function fetchTiingo(apiKey, proxy, tickers, force) {
         if (cache.proxy === proxy && Date.now() - cache.at < TIINGO_CACHE_MS &&
             wanted.every(function (t) { return cachedTickers.has(t); })) {
           (cache.data || []).forEach(function (r) {
-            if (r.ticker) rows.set(String(r.ticker).toUpperCase(), r);
+            if (r.ticker) rows.set(codeFromTiingoTicker(r.ticker), r);
           });
           return Promise.resolve({
             rows: rows, error: cache.error || null, fetchedAt: cache.at
@@ -1482,7 +1581,7 @@ function fetchTiingo(apiKey, proxy, tickers, force) {
     return res.json().then(function (data) {
       if (Array.isArray(data)) {
         data.forEach(function (r) {
-          if (r && r.ticker) rows.set(String(r.ticker).toUpperCase(), r);
+          if (r && r.ticker) rows.set(codeFromTiingoTicker(r.ticker), r);
         });
       }
       if (rows.size === 0) {
@@ -1607,7 +1706,11 @@ function klineAttempts(market, code, endDate) {
     var tcI = code === "NDX" ? "usNDX" : "usINX";
     attempts.push({ path: "/appstock/app/usfqkline/get?param=" + tcI + ",day,," + end + ",800,qfq", key: tcI });
   } else if (code !== "NQ") {
-    [".OQ", ".N", ""].forEach(function (suffix) {
+    /* Class shares list on NYSE in practice (usBRK.B.N / usBF.B.N
+       return the full series; the bare usBRK.B returns a bogus
+       2-row stub, so dotted codes never try the bare form). */
+    var suffixes = code.indexOf(".") >= 0 ? [".N", ".OQ", ".AM"] : [".OQ", ".N", ""];
+    suffixes.forEach(function (suffix) {
       var tc = "us" + code + suffix;
       attempts.push({ path: "/appstock/app/usfqkline/get?param=" + tc + ",day,," + end + ",800,qfq", key: tc });
     });
@@ -1960,8 +2063,10 @@ function fetchSparkEastmoney(q, session) {
         resolve(sparkResult(q, session, points, lastDate,
           Number.isFinite(base) ? base : null));
       };
+      /* Eastmoney spells class shares with an underscore:
+         secid 106.BRK_B works, 106.BRK.B returns data:null. */
       var url = "https://push2his.eastmoney.com/api/qt/stock/trends2/get?secid=" +
-        prefixes[i] + "." + encodeURIComponent(q.code) +
+        prefixes[i] + "." + encodeURIComponent(q.code.replace(/\./g, "_")) +
         "&ut=fa5fd1943c7b386f172d6893dbfba10b" +
         "&fields1=f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13" +
         "&fields2=f51,f52,f53,f54,f55,f56,f57,f58&iscr=0&ndays=1&cb=" + cb;
@@ -2082,7 +2187,9 @@ function attachSpark(q, session) {
 var high250FailAt = new Map();
 function fetchUnadjustedDayRows(market, code) {
   var candidates = market === "us" && code !== "NDX" && code !== "SPX" && code !== "NQ"
-    ? ["us" + code + ".OQ", "us" + code + ".N", "us" + code]
+    ? (code.indexOf(".") >= 0
+        ? ["us" + code + ".N", "us" + code + ".OQ", "us" + code + ".AM"]
+        : ["us" + code + ".OQ", "us" + code + ".N", "us" + code])
     : [market + code];
   var i = -1;
   function next() {
@@ -2178,11 +2285,23 @@ function searchSymbols(query) {
       if (["sh", "sz", "us", "hk"].indexOf(marketRaw) < 0) return;
       if (typeRaw && ["GP", "GP-A", "ZS"].indexOf(typeRaw) < 0) return;
       var market = marketRaw;
-      var code = codeRaw.split(".")[0] || codeRaw;
-      if (market === "us") code = code.toUpperCase();
-      if (market === "hk") code = code.padStart(5, "0");
+      var code;
+      if (market === "us") {
+        /* brk.b.n -> BRK.B: drop only the trailing exchange suffix
+           (.n/.oq/.am/.ps), keep the class-share dot. aapl.oq -> AAPL. */
+        var parts = codeRaw.split(".");
+        if (parts.length > 1 &&
+            US_EXCHANGE_SUFFIXES[parts[parts.length - 1].toLowerCase()]) {
+          parts.pop();
+        }
+        code = parts.join(".").toUpperCase();
+      } else {
+        code = codeRaw.split(".")[0] || codeRaw;
+        if (market === "hk") code = code.padStart(5, "0");
+      }
       var name = nameRaw;
       try { name = JSON.parse('"' + nameRaw.replace(/"/g, "") + '"'); } catch (e) { /* keep raw */ }
+      if (market === "us") name = classShareName(name, code);
       var symbol = market + ":" + code;
       if (seen.has(symbol) || results.length >= 12) return;
       seen.add(symbol);
@@ -2193,11 +2312,12 @@ function searchSymbols(query) {
 }
 function parseTypedCode(raw) {
   var s = raw.trim();
-  var prefixed = s.match(/^(sh|sz|hk|us)([0-9A-Za-z.]+)$/i);
+  var prefixed = s.match(/^(sh|sz|hk|us)([0-9A-Za-z.-]+)$/i);
   if (prefixed && prefixed[1] && prefixed[2]) {
     var market = prefixed[1].toLowerCase();
     var code = prefixed[2].toUpperCase();
     if (market === "hk" && /^\d+$/.test(code)) code = code.padStart(5, "0");
+    if (market === "us") code = normalizeUsCode(code);
     return { market: market, code: code };
   }
   if (/^\d{6}$/.test(s)) {
@@ -2206,7 +2326,10 @@ function parseTypedCode(raw) {
     return null;
   }
   if (/^\d{4,5}$/.test(s)) return { market: "hk", code: s.padStart(5, "0") };
-  if (/^[A-Za-z]{1,6}([.-][A-Za-z])?$/.test(s)) return { market: "us", code: s.toUpperCase() };
+  /* BRK -> BRK.B, BRK-B / BRK.B / BF.B keep their class dot. */
+  if (/^[A-Za-z]{1,6}([.-][A-Za-z]{1,2})?$/.test(s)) {
+    return { market: "us", code: normalizeUsCode(s) };
+  }
   return null;
 }
 
@@ -2245,7 +2368,7 @@ function refresh(forceFutures) {
         return q.market === "us" && q.symbol !== "us:NQ";
       });
       /* Free-source baseline first (Tencent close + 盘前/盘后价）;
-         a fresh Tiingo 24x5 price via the user's proxy then replaces
+         a fresh Tiingo 24x5 price via the proxy then replaces
          the sub-line outside regular hours. Regular hours keep the
          Tencent live price and spend no Tiingo quota; weekends too. */
       usAll.forEach(function (q) { applyFreeUs(q, session); });
@@ -2426,7 +2549,7 @@ function renderNotices() {
   var showNightNotice = session === "night" && counts().us > 0 && state.hasData;
   if (showNightNotice && state.tiingoLiveNow && !state.tiingoError) {
     html += '<div class="notice-bar notice-night"><span>' +
-      "🌙 美股夜盘实时：Tiingo 24x5 经你的代理获取，下表小字 24h 为夜盘实时价" +
+      "🌙 美股夜盘实时：Tiingo 24x5 经代理获取，下表小字 24h 为夜盘实时价" +
       (state.tiingoDataAt
         ? "（数据更新于美东 " + fmtClock(state.tiingoDataAt, "America/New_York") + "）"
         : "") +
@@ -2434,10 +2557,12 @@ function renderNotices() {
       "</span></div>";
   } else if (showNightNotice && !tiingoConfigured()) {
     var missing = state.tiingoKey && !state.tiingoProxy
-      ? "已填 Tiingo Key，还差代理地址"
-      : state.tiingoProxy && !state.tiingoKey
-        ? "已填代理地址，还差 Tiingo Key"
-        : "在「⚙ 数据源设置」填入你自己的代理地址和 Tiingo Key";
+      ? "已填 Tiingo Key，还差代理地址，在「⚙ 数据源设置」补上"
+      : state.tiingoProxy === DEFAULT_PROXY && !state.tiingoKey
+        ? "代理地址已默认填好，在「⚙ 数据源设置」填入你自己的 Tiingo Key"
+        : state.tiingoProxy && !state.tiingoKey
+          ? "已填代理地址，还差 Tiingo Key，在「⚙ 数据源设置」填入"
+          : "在「⚙ 数据源设置」填入代理地址和 Tiingo Key";
     html += '<div class="notice-bar notice-night"><span>' +
       "🌙 美股当前为夜盘时段（美东 20:00–次日 04:00），免费数据源暂无夜盘实时成交价，" +
       "下表美股大字为上一时段收盘价、小字为盘后价（如有）。" + missing +
@@ -2460,10 +2585,12 @@ function renderToolbarState() {
     clearBtn.className = "btn";
     clearBtn.disabled = state.watchlist.length === 0;
   }
+  /* The default proxy alone is not a Tiingo setup: only mark the
+     button once a key is actually configured in this browser. */
   $("settings-btn").textContent = "⚙ 数据源设置" +
     (state.tiingoError ? " · Tiingo异常"
       : tiingoConfigured() ? " · Tiingo夜盘"
-      : (state.tiingoKey || state.tiingoProxy) ? " · 待配置" : "");
+      : state.tiingoKey ? " · 待配置" : "");
   var sel = $("auto-refresh");
   if (Number(sel.value) !== state.autoRefreshMs) sel.value = String(state.autoRefreshMs);
 }
@@ -2696,13 +2823,17 @@ function renderFooter() {
       ? "（Tiingo 数据更新于美东 " + fmtClock(state.tiingoStaleAt, "America/New_York") +
         "，已过期，暂无实时价，已回退免费源并标注）"
       : tiingoConfigured()
-        ? "（美股夜盘/盘前/盘后 24h 价为 Tiingo 24x5，经你自己的代理获取" +
+        ? "（美股夜盘/盘前/盘后 24h 价为 Tiingo 24x5，经代理获取" +
           (state.tiingoDataAt
             ? "，数据更新于美东 " + fmtClock(state.tiingoDataAt, "America/New_York")
             : "") +
           "；受免费版限流约每 2 分钟更新，盘中为腾讯实时价）"
         : "（美股盘前/盘后价来自腾讯财经；夜盘时段免费源无实时价，显示盘后价并标注。" +
-          "在数据源设置填入自己的代理地址和 Tiingo Key 可启用夜盘实时）";
+          "纳指100期货经" + (state.tiingoProxy === DEFAULT_PROXY ? "默认" : "") +
+          "代理获取；" + (state.tiingoProxy === DEFAULT_PROXY
+            ? "代理地址已默认填好，"
+            : "代理地址已保存在本机浏览器，") +
+          "在数据源设置填入自己的 Tiingo Key 可启用夜盘实时）";
   $("footer-note").textContent =
     "数据来源：" + (sources.length > 0 ? sources.join("、") : "腾讯财经") + tail +
     "。美股分时迷你图为最近一个常规交易时段的分钟走势（新浪财经分钟线）。" +
@@ -2752,6 +2883,7 @@ function renderSettings() {
   if (!m || m.type !== "settings") return;
   var hasKey = Boolean(state.tiingoKey);
   var hasProxy = Boolean(state.tiingoProxy);
+  var isDefaultProxy = state.tiingoProxy === DEFAULT_PROXY;
   var configured = hasKey && hasProxy;
   var tiingoError = state.tiingoError;
   var body =
@@ -2762,42 +2894,44 @@ function renderSettings() {
         "<li>A股/港股/美股：腾讯财经（浏览器直连）</li>" +
         "<li>美股盘前 04:00–09:30、盘后 16:00–20:00（美东）：显示盘前/盘后价（24h 行）</li>" +
         "<li>夜盘 20:00–04:00：无实时成交价，显示盘后价并标注，不冒充实时</li>" +
-        "<li>纳指100期货：东方财富小型纳指当月连续（103.NQ00Y）直连；已填代理地址时还会经你的代理获取，全部取不到才显示 --</li>" +
+        "<li>纳指100期货：东方财富小型纳指当月连续（103.NQ00Y）直连；取不到时经代理获取，代理地址已默认填好，任何设备打开即可显示，全部取不到才显示 --</li>" +
         "</ul></div>" +
       '<div class="compare-card' + (configured && !tiingoError ? " active" : "") + '">' +
-        '<div class="t">Tiingo 24x5（自有代理）' +
+        '<div class="t">Tiingo 24x5（经代理）' +
           (configured && !tiingoError ? "（当前）"
             : configured ? "（已配置，连接异常）"
-            : hasKey || hasProxy ? "（还差一项）" : "") + "</div>" +
+            : hasProxy ? "（还差 Tiingo Key）" : "（还差一项）") + "</div>" +
         "<ul>" +
         "<li>夜盘/盘前/盘后小字 24h 为 Tiingo 24x5 实时价（周日晚 8 点 – 周五晚 8 点，美东）</li>" +
-        "<li>Tiingo 接口未开放浏览器跨域（CORS），需经你自己部署的 Cloudflare Worker 代理转发</li>" +
-        "<li>代理地址和 Key 都填了才启用；Key 只发给你填的代理地址，只存在本机浏览器</li>" +
+        "<li>Tiingo 接口未开放浏览器跨域（CORS），需经 Cloudflare Worker 代理转发；代理地址已默认填好，也可改成你自己部署的 Worker</li>" +
+        "<li>只需在本浏览器填入 Tiingo Key 才启用夜盘实时；Key 不预填、每个浏览器各自填写，只发给当前代理地址，只存在本机浏览器</li>" +
         "<li>免费版限流 50 次/小时、1000 次/天：本页批量合并请求、约每 2 分钟更新，盘中用腾讯价省额度</li>" +
         "</ul></div>" +
     "</div>" +
     (tiingoError
       ? '<div class="form-msg err" role="alert">' + esc(tiingoError) + "</div>"
       : "") +
-    "<h3>代理地址（你的 Cloudflare Worker）</h3>" +
-    "<p>在自己的 Cloudflare 账号部署代理 Worker 后，把它的地址填到这里" +
-    "（形如 https://你的名字.workers.dev）。保存时会先做一次健康检查，再发一次真实行情请求验证。</p>" +
+    "<h3>代理地址（Cloudflare Worker）</h3>" +
+    "<p>已默认填好 " + esc(DEFAULT_PROXY) + (isDefaultProxy ? "（当前正在使用）" : "") +
+    "，纳指100期货和分时备源打开页面即可用，无需设置。如需换成你自己部署的 Worker" +
+    "（形如 https://你的名字.workers.dev），改这里保存即可覆盖；把输入框清空后保存，会恢复为默认代理地址。" +
+    "同时填了 Tiingo Key 时，保存会先做一次健康检查，再发一次真实行情请求验证。</p>" +
     '<div class="key-row">' +
       '<input type="url" class="key-input" id="tiingo-proxy-input" aria-label="代理地址" ' +
-        'placeholder="https://你的代理.workers.dev" autocomplete="off" spellcheck="false" ' +
+        'placeholder="' + esc(DEFAULT_PROXY) + '" autocomplete="off" spellcheck="false" ' +
         'value="' + esc(state.tiingoProxy) + '" />' +
     "</div>" +
     "<h3>Tiingo API Key</h3>" +
     "<p>" + (hasKey
       ? "已配置 Key（只保存在本机浏览器，不会显示在页面上）。如需更换，粘贴新 Key 后保存；留空保存则保持现有 Key。"
-      : "在 Tiingo 官网注册免费账号即可获得 API Key。Key 只保存在本机浏览器，只发给你上面填的代理地址。") +
+      : "Key 不预填，每个浏览器需各自填写一次：在 Tiingo 官网注册免费账号即可获得 API Key。Key 只保存在本机浏览器，只发给上面的代理地址；不填 Key 时期货照常显示，只是夜盘没有 Tiingo 实时价。") +
     "</p>" +
     '<div class="key-row">' +
       '<input type="password" class="key-input" id="tiingo-key-input" aria-label="Tiingo API Key" ' +
         'placeholder="' + (hasKey ? "粘贴新 Key 以更换（留空保持现有）" : "粘贴 Tiingo API Key") + '" autocomplete="off" />' +
       '<button type="button" class="btn btn-primary" data-action="save-tiingo"' +
         (m.saving ? " disabled" : "") + ">" + (m.saving ? "验证中…" : "保存并验证") + "</button>" +
-      (hasKey || hasProxy
+      (hasKey || !isDefaultProxy
         ? '<button type="button" class="btn btn-danger-ghost" data-action="clear-tiingo"' +
           (m.saving ? " disabled" : "") + ">清除配置</button>"
         : "") +
@@ -2814,30 +2948,34 @@ function saveTiingoSettings(proxyRaw, keyRaw) {
       renderSettings();
     }
   }
-  var proxy = normalizeProxy(proxyRaw);
-  if (proxy === null) {
-    setMsg(false, "代理地址格式不对：请填写 https:// 开头的 Worker 地址（如 https://你的代理.workers.dev），不要带 ? 参数。");
+  var proxyInput = normalizeProxy(proxyRaw);
+  if (proxyInput === null) {
+    setMsg(false, "代理地址格式不对：请填写 https:// 开头的 Worker 地址（如 https://你的代理.workers.dev），不要带 ? 参数；清空保存则恢复默认代理地址。");
     return;
   }
+  /* Clearing the proxy box falls back to the default proxy, so
+     futures keep working on this device with no setup. */
+  var fellBackToDefault = !proxyInput;
+  var proxy = proxyInput || DEFAULT_PROXY;
   /* Empty key box keeps the existing key (editing the proxy alone). */
   var key = keyRaw || state.tiingoKey;
+  var proxyChanged = proxy !== state.tiingoProxy;
   state.tiingoProxy = proxy;
   state.tiingoKey = key;
-  LS.set("stockpub_tiingo_proxy", proxy);
+  /* Empty stored value means "use the default" on next load, so a
+     future default change still reaches this browser. */
+  LS.set("stockpub_tiingo_proxy", proxy === DEFAULT_PROXY ? "" : proxy);
   LS.set("stockpub_tiingo_key", key);
   LS.set("stockpub_tiingo_cache", "");
   state.tiingoError = null;
   state.tiingoStaleAt = null;
   state.tiingoLiveNow = false;
-  if (!proxy && !key) {
-    setMsg(true, "已清除代理地址和 Tiingo Key，美股恢复免费数据源（盘前/盘后价，夜盘显示盘后价）");
-    showToast("已清除配置，美股恢复免费数据源");
-    refresh();
-    return;
-  }
-  if (!proxy || !key) {
-    setMsg(false, "已保存在本机浏览器，但还差" + (!proxy ? "代理地址" : " Tiingo Key") +
-      "：两者都填了才会启用 Tiingo 24x5 夜盘实时，在此之前美股继续使用免费源。");
+  if (proxyChanged) futuresState.lastAttempt = 0;
+  if (!key) {
+    setMsg(true, (fellBackToDefault
+      ? "代理地址已恢复为默认地址（" + DEFAULT_PROXY + "），纳指100期货可直接显示。"
+      : "代理地址已保存在本机浏览器，纳指100期货经该代理显示。") +
+      "还差 Tiingo Key：填入后才会启用 Tiingo 24x5 夜盘实时，在此之前美股继续使用免费源（期货不受影响）。");
     refresh();
     return;
   }
@@ -2871,7 +3009,8 @@ function saveTiingoSettings(proxyRaw, keyRaw) {
         if (epoch && (!newest || epoch > newest)) newest = epoch;
       });
       var stale = !newest || Date.now() - newest > TIINGO_FRESH_MS;
-      setMsg(true, "代理与 Tiingo Key 验证通过，美股夜盘/盘前/盘后启用 24x5 实时价（约每 2 分钟更新）。" +
+      setMsg(true, (fellBackToDefault ? "代理地址已恢复为默认地址。" : "") +
+        "代理与 Tiingo Key 验证通过，美股夜盘/盘前/盘后启用 24x5 实时价（约每 2 分钟更新）。" +
         (stale
           ? "当前 Tiingo 数据更新于" +
             (newest ? "美东 " + fmtClock(newest, "America/New_York") : "未知时间") +
@@ -2884,19 +3023,22 @@ function saveTiingoSettings(proxyRaw, keyRaw) {
 }
 function clearTiingoSettings() {
   state.tiingoKey = "";
-  state.tiingoProxy = "";
+  /* Clearing restores the default proxy (empty stored value), so
+     futures keep showing; only the key is actually removed. */
+  state.tiingoProxy = DEFAULT_PROXY;
   state.tiingoError = null;
   state.tiingoStaleAt = null;
   state.tiingoDataAt = null;
   state.tiingoLiveNow = false;
+  futuresState.lastAttempt = 0;
   LS.set("stockpub_tiingo_key", "");
   LS.set("stockpub_tiingo_proxy", "");
   LS.set("stockpub_tiingo_cache", "");
   if (state.modal && state.modal.type === "settings") {
-    state.modal.msg = { ok: true, text: "已清除代理地址和 Tiingo Key，美股恢复免费数据源（盘前/盘后价，夜盘显示盘后价）" };
+    state.modal.msg = { ok: true, text: "已清除 Tiingo Key，代理地址已恢复为默认地址（" + DEFAULT_PROXY + "）：纳指100期货仍可直接显示，美股夜盘恢复免费数据源（盘后价标注）；如需夜盘实时，在本浏览器重新填入 Tiingo Key。" };
     renderSettings();
   }
-  showToast("已清除配置，美股恢复免费数据源");
+  showToast("已清除 Key，代理恢复默认，期货仍可显示");
   refresh();
 }
 
@@ -3480,7 +3622,8 @@ function updateCalcResult() {
 /* -------------------------------------------------- watchlist ops */
 function addToWatchlist(market, code, name) {
   if (market === "hk" && /^\d+$/.test(code)) code = code.padStart(5, "0");
-  code = code.toUpperCase();
+  code = market === "us" ? normalizeUsCode(code) : code.toUpperCase();
+  if (market === "us" && name) name = classShareName(name, code);
   var symbol = market + ":" + code;
   if (state.watchlist.some(function (w) { return w.symbol === symbol; })) {
     showToast("已经在自选列表里了");
@@ -3503,6 +3646,7 @@ function addToWatchlist(market, code, name) {
         return;
       }
       var finalName = verified.name && verified.name !== code ? verified.name : (name || code);
+      if (market === "us") finalName = classShareName(finalName, code);
       state.watchlist.push({ symbol: symbol, market: market, code: code, name: finalName });
       saveWatchlist();
       state.searchText = "";
@@ -3517,12 +3661,27 @@ function addToWatchlist(market, code, name) {
 function handleAddTyped() {
   var first = state.searchResults && state.searchResults[0];
   var parsed = parseTypedCode(state.searchText);
+  var typed = state.searchText.trim();
+  /* Typed code wins over the dropdown's first hit — including the
+     BRK -> BRK.B alias, whose dropdown is headed by an HK namesake. */
   if (parsed && (!first ||
-      state.searchText.trim().toLowerCase() === parsed.code.toLowerCase() ||
-      /^(sh|sz|hk|us)/i.test(state.searchText.trim()))) {
+      typed.toLowerCase() === parsed.code.toLowerCase() ||
+      normalizeUsCode(typed) === parsed.code ||
+      /^(sh|sz|hk|us)/i.test(typed))) {
     addToWatchlist(parsed.market, parsed.code, "");
   } else if (first) {
-    addToWatchlist(first.market, first.code, first.name);
+    /* Name search headed by a class share （伯克希尔 -> BRK.A first):
+       the direct add takes the liquid B class when both are listed;
+       the dropdown still offers each class explicitly. */
+    var pick = first;
+    if (first.market === "us" && first.code.indexOf(".") > 0) {
+      var base = first.code.split(".")[0];
+      var bShare = (state.searchResults || []).find(function (r) {
+        return r.market === "us" && r.code === base + ".B";
+      });
+      if (bShare) pick = bShare;
+    }
+    addToWatchlist(pick.market, pick.code, pick.name);
   } else if (parsed) {
     addToWatchlist(parsed.market, parsed.code, "");
   } else {
