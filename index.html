@@ -417,11 +417,6 @@ table.monitor-table { width: 100%; border-collapse: collapse; table-layout: fixe
   .spark-live-dot { transition: none; }
   .spark-live-dot::after { animation: none; }
 }
-.spark-live-label { color: #374151; font-weight: 600; font-variant-numeric: tabular-nums; }
-.spark-live-dot-inline {
-  display: inline-block; width: 6px; height: 6px; border-radius: 50%;
-  margin-right: 3px; vertical-align: 1px;
-}
 /* US price zone: the regular close is the subject (large, dark, with
    red/green day change); the night/pre/post price below it is a small
    gray annotation. During regular hours live price is the subject. */
@@ -1402,7 +1397,7 @@ var state = {
   indices: [],           /* index quotes */
   hasData: false,
   fetching: false,
-  lastQuoteAt: null,     /* epoch of last successful quote poll (sparkline 实时 label) */
+  lastQuoteAt: null,     /* epoch of last successful quote poll */
   quoteError: null,
   tiingoKey: LS.get("stockpub_tiingo_key") || "",
   /* No saved override (or a cleared one) -> default proxy, so
@@ -2376,14 +2371,12 @@ function attachCloseInfo(q, session) {
    appended live point moves sub-pixel per 5s poll), so each
    poll's price now extends a short live tick tail after the
    minute bars, the endpoint carries a pulsing dot that glides
-   to each new price, and the cell label reads 实时 HH:MM:SS
-   (last poll, ET for US rows). Chart style follows the owner's
+   to each new price. Chart style follows the owner's
    Futu/Tonghuashun reference screenshots: x spans the whole
    trading session (curve in the left portion mid-session),
    昨收 dashed baseline full width, y domain includes 昨收 and
    the day's high/low with a 1.2%-of-昨收 minimum span, pale
-   gradient area fill. Completed sessions keep 至HH:MM /
-   上一时段 with no dot. Cached series seed each poll's first render, a failed
+   gradient area fill. Completed sessions have no dot. Cached series seed each poll's first render, a failed
    refresh keeps the last good series, and all sources failing
    still shows -- honestly. */
 var sparkCache = new Map(); /* symbol -> {at, ttl, points, label, base, dateKey, time} */
@@ -2674,8 +2667,7 @@ function applySparkCache(q) {
 /* Is this row's sparkline live right now? Its own market is in
    regular hours, the minute series is today's, and we hold a
    sane live price. Only then does the curve get the pulsing
-   endpoint dot and the 实时 HH:MM:SS label; a completed session
-   keeps its 至HH:MM / 上一时段 label and no dot, so the two are
+   endpoint dot; a completed session has no dot, so the two are
    never confused. */
 function sparkIsLive(q, session) {
   if (!q.price || q.price <= 0) return false;
@@ -3524,27 +3516,17 @@ function quoteRowHtml(q) {
   }
   var sparkLive = q.spark.length >= 2 && sparkIsLive(q, session);
   var sparkUp = (q.changePct || 0) >= 0;
-  /* Live rows show the last quote poll's clock time with seconds
-     (ET for US rows, Beijing for A/HK), advancing every poll;
-     completed sessions keep 至HH:MM / 上一时段. */
-  var sparkLabelHtml = "";
-  if (sparkLive) {
-    var liveClock = fmtClock(state.lastQuoteAt || Date.now(),
-      q.market === "us" ? "America/New_York" : "Asia/Shanghai");
-    sparkLabelHtml = '<div class="sub-muted spark-live-label"' +
-      (q.sparkTime
-        ? ' title="分钟线至' + esc(q.sparkTime) + "，曲线末端圆点为实时价\""
-        : "") +
-      '><span class="spark-live-dot-inline" style="background:' +
-      (sparkUp ? "#dc2626" : "#16a34a") + '"></span>实时 ' + liveClock + "</div>";
-  } else if (q.sparkLabel && q.spark.length >= 2) {
-    sparkLabelHtml = '<div class="sub-muted">' + esc(q.sparkLabel) + "</div>";
-  }
-  html += '<td data-label="分时走势" class="spark-cell">' +
+  /* No text label under the sparkline (owner removed the
+     实时 HH:MM:SS row 2026-12-17); the last minute bar's time
+     stays available as a hover tooltip. */
+  html += '<td data-label="分时走势" class="spark-cell"' +
+    (q.sparkTime
+      ? ' title="分钟线至' + esc(q.sparkTime) + (sparkLive ? "，曲线末端圆点为实时价" : "") + '"'
+      : "") +
+    ">" +
     sparklineHtml(sparkDisplayPoints(q, session),
       q.sparkBase !== null && q.sparkBase !== undefined ? q.sparkBase : q.prevClose,
       sparkUp, sparkLive, q.symbol, q.market) +
-    sparkLabelHtml +
     "</td>";
   html += '<td data-label="开盘">' + fmtPrice(q.open) + "</td>";
   html += '<td data-label="最高"' +
@@ -3628,9 +3610,8 @@ function renderFooter() {
     "数据来源：" + (sources.length > 0 ? sources.join("、") : "腾讯财经") + tail +
     "。分时迷你图盘中每30秒更新分钟线（美股新浪财经、A股/港股腾讯财经），" +
     "曲线末端脉冲圆点随每次行情刷新（默认每5秒）的最新价实时移动，" +
-    "图下「实时」时间为最近一次行情刷新时刻（美股为美东时间，A股/港股为北京时间），" +
     "横轴为全天交易时段、虚线为昨收；" +
-    "非盘中显示最近一个常规交易时段走势，图下为最后一根分钟线时刻或标注「上一时段」。" +
+    "非盘中显示最近一个常规交易时段走势。" +
     "距250日高点 = 现价（美股非盘中时段为收盘价）相对近250个交易日盘中最高价的涨跌幅。" +
     "纳指100/标普500当前 PE 为 PE-TTM（蛋卷基金/雪球口径，经代理每日自动更新，" +
     "美股数据通常滞后1天；纳指100数据日期 " + currentPeInfo("ndx").date +
