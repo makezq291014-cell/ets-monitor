@@ -1018,7 +1018,11 @@ var COLUMNS = [
    with no setup. A custom proxy saved in 数据源设置 overrides this;
    clearing the input falls back here. The Tiingo key is never
    built in — each browser enters its own. */
-var DEFAULT_PROXY = "https://tiingo-proxy.502159277.workers.dev";
+var DEFAULT_PROXY = "https://proxy.makezq291014.ccwu.cc";
+/* Previous default (workers.dev): browsers that saved exactly this
+   address are migrated to the new custom-domain default above;
+   any other saved custom proxy is left untouched. */
+var OLD_DEFAULT_PROXY = "https://tiingo-proxy.502159277.workers.dev";
 
 /* ------------------------------------------- 指数估值 (PE-TTM) */
 /* All valuation data is 蛋卷基金 (Xueqiu's fund arm) methodology,
@@ -1401,8 +1405,20 @@ var state = {
   quoteError: null,
   tiingoKey: LS.get("stockpub_tiingo_key") || "",
   /* No saved override (or a cleared one) -> default proxy, so
-     futures show on any device without opening settings. */
-  tiingoProxy: LS.get("stockpub_tiingo_proxy") || DEFAULT_PROXY,
+     futures show on any device without opening settings. A saved
+     copy of the old workers.dev default migrates to the new
+     custom-domain default (stored as "" = use default); any other
+     saved custom proxy is kept as-is. */
+  tiingoProxy: (function () {
+    var saved = LS.get("stockpub_tiingo_proxy");
+    if (!saved) return DEFAULT_PROXY;
+    if (saved.replace(/\/+$/, "") === OLD_DEFAULT_PROXY) {
+      LS.set("stockpub_tiingo_proxy", "");
+      LS.set("stockpub_tiingo_cache", "");
+      return DEFAULT_PROXY;
+    }
+    return saved;
+  })(),
   tiingoError: null,
   tiingoStaleAt: null,   /* epoch of newest Tiingo row when too old to call live */
   tiingoDataAt: null,    /* epoch of newest fresh Tiingo row applied */
@@ -3737,8 +3753,8 @@ function saveTiingoSettings(proxyRaw, keyRaw) {
   }
   /* Clearing the proxy box falls back to the default proxy, so
      futures keep working on this device with no setup. */
-  var fellBackToDefault = !proxyInput;
-  var proxy = proxyInput || DEFAULT_PROXY;
+  var fellBackToDefault = !proxyInput || proxyInput === OLD_DEFAULT_PROXY;
+  var proxy = fellBackToDefault ? DEFAULT_PROXY : proxyInput;
   /* Empty key box keeps the existing key (editing the proxy alone). */
   var key = keyRaw || state.tiingoKey;
   var proxyChanged = proxy !== state.tiingoProxy;
