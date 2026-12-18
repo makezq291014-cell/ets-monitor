@@ -1456,16 +1456,27 @@ function num(v) {
   return Number.isFinite(n) ? n : null;
 }
 function priceDecimals(v) { return Math.abs(v) < 1 ? 3 : 2; }
-function fmtPrice(v) {
+/* 场内基金/可转债 tick at 0.001 (513100 prints 2.145, change
+   +0.037): two decimals would misstate both. item is the quote
+   (or any {market, code}); omitted -> magnitude rule above. */
+function cnTickDecimals(item) {
+  if (!item) return null;
+  if (item.market === "sh" && /^(5|11)/.test(item.code)) return 3;
+  if (item.market === "sz" && /^1[2568]/.test(item.code)) return 3;
+  return null;
+}
+function fmtPrice(v, item) {
   if (v === null || v === undefined) return "--";
+  var dec = cnTickDecimals(item);
+  if (dec === null) dec = priceDecimals(v);
   return v.toLocaleString("zh-CN", {
-    minimumFractionDigits: priceDecimals(v),
-    maximumFractionDigits: priceDecimals(v)
+    minimumFractionDigits: dec,
+    maximumFractionDigits: dec
   });
 }
-function fmtSigned(v, suffix) {
+function fmtSigned(v, suffix, dec) {
   if (v === null || v === undefined) return "--";
-  return (v > 0 ? "+" : "") + v.toFixed(2) + (suffix || "");
+  return (v > 0 ? "+" : "") + v.toFixed(dec || 2) + (suffix || "");
 }
 function fmtBig(v, currency) {
   if (v === null || v === undefined) return "--";
@@ -2982,7 +2993,14 @@ function searchSymbols(query) {
       var marketRaw = f[0], codeRaw = f[1], nameRaw = f[2], typeRaw = f[4];
       if (!marketRaw || !codeRaw || !nameRaw) return;
       if (["sh", "sz", "us", "hk"].indexOf(marketRaw) < 0) return;
-      if (typeRaw && ["GP", "GP-A", "ZS"].indexOf(typeRaw) < 0) return;
+      /* 场内基金 must stay searchable: smartbox tags them ETF /
+         QDII-ETF （纳指ETF 513100/159659), LOF / QDII-LOF, or FJ
+         (REITs) — none of which is GP. Filtering to GP/GP-A/ZS
+         silently dropped every A-share ETF from the dropdown
+         (verified live 2026-12-18). 场外基金 arrive as market
+         "jj" and stay excluded above: no qt/minute quote. */
+      if (typeRaw && ["GP", "GP-A", "ZS", "ETF", "QDII-ETF",
+          "LOF", "QDII-LOF", "FJ"].indexOf(typeRaw) < 0) return;
       var market = marketRaw;
       var code;
       if (market === "us") {
@@ -3020,8 +3038,13 @@ function parseTypedCode(raw) {
     return { market: market, code: code };
   }
   if (/^\d{6}$/.test(s)) {
-    if (/^[69]/.test(s)) return { market: "sh", code: s };
-    if (/^[03]/.test(s)) return { market: "sz", code: s };
+    /* 6/9 沪市股票+B股，5 沪市场内基金 (51/56/58 ETF、50 LOF),
+       11 沪市可转债；0/3 深市股票，2 深市B股，15/16 深市场内
+       基金 (ETF/LOF), 18 深市 REIT, 12 深市可转债. 4/8 开头
+       是北交所，本页不支持. (513100/159659 used to fall through
+       to null here, so even direct add failed.) */
+    if (/^[569]/.test(s) || /^11/.test(s)) return { market: "sh", code: s };
+    if (/^[023]/.test(s) || /^1[2568]/.test(s)) return { market: "sz", code: s };
     return null;
   }
   if (/^\d{4,5}$/.test(s)) return { market: "hk", code: s.padStart(5, "0") };
@@ -3525,8 +3548,8 @@ function quoteRowHtml(q) {
       '<span class="pct-sub">' + (subChangePct !== null ? fmtSigned(subChangePct, "%") : " ") + "</span>" +
       "</div></td>";
   } else {
-    html += '<td data-label="最新价" class="price-cell ' + dirClass(q.change) + '">' + fmtPrice(q.price) + "</td>";
-    html += '<td data-label="涨跌额" class="chg-cell ' + dirClass(q.change) + '">' + fmtSigned(q.change) + "</td>";
+    html += '<td data-label="最新价" class="price-cell ' + dirClass(q.change) + '">' + fmtPrice(q.price, q) + "</td>";
+    html += '<td data-label="涨跌额" class="chg-cell ' + dirClass(q.change) + '">' + fmtSigned(q.change, "", cnTickDecimals(q)) + "</td>";
     html += '<td data-label="涨跌幅"><span class="pct-pill ' + pctClass + '">' +
       fmtSigned(q.changePct, "%") + "</span></td>";
   }
@@ -3544,14 +3567,14 @@ function quoteRowHtml(q) {
       q.sparkBase !== null && q.sparkBase !== undefined ? q.sparkBase : q.prevClose,
       sparkUp, sparkLive, q.symbol, q.market) +
     "</td>";
-  html += '<td data-label="开盘">' + fmtPrice(q.open) + "</td>";
+  html += '<td data-label="开盘">' + fmtPrice(q.open, q) + "</td>";
   html += '<td data-label="最高"' +
     (q.high !== null && q.prevClose !== null ? ' class="' + dirClass(q.high - q.prevClose) + '"' : "") +
-    ">" + fmtPrice(q.high) + "</td>";
+    ">" + fmtPrice(q.high, q) + "</td>";
   html += '<td data-label="最低"' +
     (q.low !== null && q.prevClose !== null ? ' class="' + dirClass(q.low - q.prevClose) + '"' : "") +
-    ">" + fmtPrice(q.low) + "</td>";
-  html += '<td data-label="昨收">' + fmtPrice(q.prevClose) + "</td>";
+    ">" + fmtPrice(q.low, q) + "</td>";
+  html += '<td data-label="昨收">' + fmtPrice(q.prevClose, q) + "</td>";
   html += '<td data-label="成交量">' + fmtBig(q.volume) + "</td>";
   html += '<td data-label="总市值">' + fmtBig(q.marketCap, q.currency) + "</td>";
   html += '<td data-label="距250日高点" class="dd-cell">';
@@ -3560,7 +3583,7 @@ function quoteRowHtml(q) {
       "<span>" + fmtSigned(q.drawdownPct, "%") + "</span>" +
       '<span class="dd-tag' + (q.drawdownPct > -5 ? " near" : "") + '">' +
         (q.drawdownPct > -5 ? "接近新高" : "深跌") + "</span></div>" +
-      '<div class="sub-muted">高点 ' + fmtPrice(q.high250) +
+      '<div class="sub-muted">高点 ' + fmtPrice(q.high250, q) +
       (q.high250Date ? " · " + q.high250Date.replace(/-/g, "/") : "") +
       "</div></div>";
   } else {
